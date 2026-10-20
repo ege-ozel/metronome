@@ -52,8 +52,8 @@ index `u/2`; account ID 8773423919003016698, app ID 4975519516990501530):
    Google review, so ask before sending it.
 3. After 14 days: apply for production access in Play Console.
 4. Cleanup: untracked files and all merged local branches were deleted on 2026-10-20 (only
-   `master` is left locally). Still open: the user should set the phone's Chrome flag "Enable
-   command line on non-rooted devices" back to Default.
+   `master` is left locally). The phone's Chrome flag "Enable
+   command line on non-rooted devices" is back on Default.
 
 ## Browser automation notes (Claude in Chrome on Play Console)
 
