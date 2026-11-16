@@ -3,67 +3,70 @@
 If you are a fresh session: read `CLAUDE.md` first, then this file, then act on "Next step"
 immediately.
 
-## Where things stand (2026-10-20)
+## Where things stand (2026-11-16)
 
-`master` is pushed through `0185361` and live on Vercel. The app is set up in Play Console, and
-build 1 is live on the internal testing track.
+`master` is live on Vercel. The app is set up in Play Console and build 1 is live on the internal
+testing track. The **closed testing release passed Google review and is Active** (178 countries;
+submitted 2026-11-16, live the same day). The user has added the app to The Pack's library and
+joined a pack, and the 14-day clock starts once at least 12 testers have opted in. Tip: the
+Play account on the phone must be the same Google account that joined the
+`testers-community` group, otherwise testers see "Item Not Found" (the user hit this and fixed
+it by switching the Play account).
 
 Play Console (developer account under **egeozeldev@gmail.com**, which is Chrome's Google user
 index `u/2`; account ID 8773423919003016698, app ID 4975519516990501530):
 - App "Chronobeat: Metronome", package `com.egeozel.metronome`, free, category Music & Audio.
-  Contact egeozeldev@gmail.com; website is the Vercel URL.
-- App content declarations are all done:
-  - privacy policy URL
-  - no sign-in needed
-  - no ads, no advertising ID
-  - content rating via IARC: Everyone / PEGI 3 / all ages
-  - target audience 13–15, 16–17 and 18+ (no under-13s, to stay out of the Families policy)
-  - data safety: nothing collected or shared
-  - not a government app, no financial or health features (the user filled in health)
-- Store listing (draft, saved):
-  - en-US default: texts, icon, feature graphic, 7 screenshots.
-  - tr-TR: Turkish texts, Turkish feature graphic, 7 Turkish screenshots.
-  - Screenshot order is circle, poly, light, line, timer, sounds, menu.
-- **Automatic protection (installer check) is turned off.** It needs minSdk 24 and our AAB is
-  minSdk 21; the user chose to switch the protection off rather than drop Android 5–6.
-- Play App Signing is on. The app signing key SHA-256 (`66:13:55:84…`) is now in
-  `public/.well-known/assetlinks.json` next to the upload key (`6F:13:77:4F…`), and is live on
-  Vercel (verified with curl).
-- Internal testing: release `1 (1)` (`android/app-release-bundle.aab`) is published. The testers
-  list "Internal testers" holds egeozeldev@gmail.com only. The opt-in link is
-  https://play.google.com/apps/internaltest/4701171416306128446. Until review, testers see the
-  temporary name "com.egeozel.metronome (unreviewed)".
-- `docs/play-listing.md` gained a polyrhythm bullet (EN and TR); the Play listing has it too.
+- App content declarations are all done (privacy policy, no sign-in, no ads, IARC Everyone,
+  target audience 13+, data safety: nothing collected).
+- Store listing (en-US default + tr-TR) is saved and part of the submitted changes. AI asset
+  declaration: "Don't label assets" (the user confirmed the images are not AI-generated).
+- Automatic protection (installer check) is off (needs minSdk 24, our AAB is minSdk 21).
+- Play App Signing is on; both SHA-256 keys are in `public/.well-known/assetlinks.json` on Vercel.
+- Internal testing: release `1 (1)`, opt-in link
+  https://play.google.com/apps/internaltest/4701171416306128446.
+- **Closed testing - Alpha** (track id 4699290654340735138):
+  - release `1 (1)` (same AAB, added from the library), notes in en-US and tr-TR
+  - 177 countries plus rest of world
+  - testers: Google Group `testers-community@googlegroups.com` (the user added it)
+  - feedback email: egeozeldev@gmail.com
+  - submitted for review on 2026-11-16 together with the store listings
+- The closed-test opt-in link only appears in the track's Testers tab once the release is
+  approved and live.
+
+Testers Community ("The Pack" app, user has 140 moons, 100 to enter):
+- The deal: 15 developers test our app daily for 16 days, we test their apps for a few minutes
+  daily.
+- The "Add to Library" form wants app icon (`docs/play-assets/play-store-icon-512.png`), app
+  name `Chronobeat: Metronome`, developer name `Ege Özel`, Play Store link
+  `https://play.google.com/store/apps/details?id=com.egeozel.metronome`, and optional
+  instructions (short English text, with the opt-in link on its first line).
+- Its red warning says to set up Play Console first, or testers cannot reach the app and the
+  moons are lost. So add the app to the library only after the closed test is live and the
+  opt-in link works. The user planned to also add 3-4 friends' Gmail addresses to the tester
+  list.
 
 ## Next step
 
-1. Phone check: done (2026-10-20). Installed from Play via the opt-in link; the app opens full
-   screen with no URL bar, so assetlinks verification passes. One cosmetic issue: the system
-   navigation bar at the bottom is white with dark buttons, though `twa-manifest.json` and
-   `build.gradle` ask for `#000000`. Diagnosed as Chrome-side: the installed APK carries
-   `navigationColor #ff000000` and the NAVIGATION_BAR_COLOR meta-data correctly, but Chrome
-   155.0.8059.39 leaves its custom-tab window `navigationBarColor=0` (it is edge-to-edge) and
-   paints a light chin. A bare custom tab launched over adb with a red
-   `extra.NAVIGATION_BAR_COLOR` also got a white bar, while its toolbar colour was applied.
-   Nothing to fix in our code for now; recheck after Chrome updates.
-2. Closed testing: the user collects at least 12 testers' Gmail addresses. Create a closed
-   testing release (promote build 1) and add the testers. The 14-day clock runs from when at
-   least 12 testers have opted in, and the user decides when to start it. That release goes to
-   Google review, so ask before sending it.
-3. After 14 days: apply for production access in Play Console.
-4. Cleanup: untracked files and all merged local branches were deleted on 2026-10-20 (only
-   `master` is left locally). The phone's Chrome flag "Enable
-   command line on non-rooted devices" is back on Default.
+1. Check the Closed testing - Alpha page in Play Console for the opt-in count and when the
+   14-day clock started (Closed testing page).
+2. The user's friends were added by the user. Testers must use the app; Google checks. Remind
+   the user to test the other pack apps daily.
+4. After 14 days: apply for production access in Play Console.
+5. Recheck the white navigation bar after Chrome updates (Chrome 155 paints it itself; nothing
+   to fix in our code).
 
 ## Browser automation notes (Claude in Chrome on Play Console)
 
+- Opening a track URL directly can give "An unexpected error occurred"; navigate through the
+  left menu (Test and release → Testing → Closed testing) instead.
+- After saving, a "Go to Publishing overview?" dialog appears. "Not now" keeps you on the page.
+  The first visit to Publishing overview shows a 3-step intro tour.
+- The viewport sometimes renders cropped; coordinates then shift. Take a screenshot before
+  clicking Save.
 - `ctrl+a` in an empty Play Console field types a literal "a"; check field values with
-  `javascript_tool` after typing.
-- The page can scroll between a click and a typed string. Click the field right before typing,
-  then verify.
+  `javascript_tool` after typing. `form_input` on release-notes textareas works.
 - Asset uploads go through the asset-library side panel. Use `file_upload` on its hidden file
-  input, then press "Add". Screenshots land in an odd order; fix the order by dragging the
-  thumbnails.
+  input, then press "Add".
 
 ## Standing instructions
 
