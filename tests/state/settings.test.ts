@@ -120,6 +120,7 @@ describe('sanitizeSettings', () => {
       subOff: [],
       language: 'en',
       depth25d: false,
+      trainer: DEFAULT_SETTINGS.trainer,
       polyrhythm: {
         enabled: false,
         a: 3,

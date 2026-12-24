@@ -33,6 +33,7 @@ describe('Scheduler', () => {
       beatsPerBar: 4,
       barIndex: 0,
       level: 'accent',
+      silent: false,
     });
     expect(s.isRunning).toBe(true);
   });
@@ -214,5 +215,54 @@ describe('Scheduler', () => {
     // missed = ceil((10.2 - 0.05) / (1/3)) = 31 pulses of 1/3 s each
     expect(beats[1]?.time).toBeCloseTo(0.05 + 31 * (1 / 3), 9);
     expect(beats[1]).toMatchObject({ beatInBar: 1, barIndex: 5 });
+  });
+});
+
+describe('Scheduler per-bar patterns', () => {
+  const base: Pattern = {
+    bpm: 60,
+    beatsPerBar: 4,
+    levels: ['accent', 'normal', 'normal', 'normal'],
+    subdivision: 2,
+    pulsesPerBeat: 1,
+  };
+
+  it('takes tempo and silence from the bar index', () => {
+    const beats: BeatEvent[] = [];
+    const subs: number[] = [];
+    const s = new Scheduler({
+      getPattern: (bar) => ({ ...base, bpm: bar === 0 ? 60 : 120, silent: bar === 1 }),
+      onBeat: (b) => beats.push(b),
+      onSubdivision: (t) => subs.push(t),
+      lookahead: 6,
+      startDelay: 0.05,
+    });
+    s.start(0);
+    expect(beats[1]?.time).toBeCloseTo(1.05, 9);
+    expect(beats[4]?.time).toBeCloseTo(4.05, 9);
+    expect(beats[5]?.time).toBeCloseTo(4.55, 9);
+    const bar1 = beats.filter((b) => b.barIndex === 1);
+    expect(bar1.every((b) => b.silent)).toBe(true);
+    expect(subs.filter((t) => t > 4 && t < 6)).toEqual([]);
+  });
+
+  it('keeps counting bars when the signature shrinks mid-bar', () => {
+    let beatsPerBar = 4;
+    const beats: BeatEvent[] = [];
+    const s = new Scheduler({
+      getPattern: () => ({ ...base, bpm: 120, beatsPerBar }),
+      onBeat: (b) => beats.push(b),
+      lookahead: 1.4,
+      startDelay: 0.05,
+    });
+    s.start(0); // beats 0..2 of bar 0
+    beatsPerBar = 2;
+    s.tick(1.5);
+    s.tick(2);
+    expect(beats.slice(3, 6).map((b) => [b.barIndex, b.beatInBar])).toEqual([
+      [1, 0],
+      [1, 1],
+      [2, 0],
+    ]);
   });
 });

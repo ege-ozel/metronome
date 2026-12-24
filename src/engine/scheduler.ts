@@ -12,6 +12,8 @@ export interface BeatEvent {
   /** 0-based count of bars since start. */
   barIndex: number;
   level: BeatLevel;
+  /** No sound in this bar (silent bars trainer). */
+  silent: boolean;
 }
 
 export interface Pattern {
@@ -25,10 +27,12 @@ export interface Pattern {
   pulsesPerBeat: 1 | 3;
   /** Subdivision clicks switched off (see Settings.subOff); missing = on. */
   subOff?: readonly boolean[];
+  silent?: boolean;
 }
 
 export interface SchedulerOptions {
-  getPattern: () => Pattern;
+  /** Asked once per beat, so tempo and silence can change on bar lines. */
+  getPattern: (barIndex: number) => Pattern;
   onBeat: (beat: BeatEvent) => void;
   /** Fires for each subdivision click strictly between two beats (not the beat itself). */
   onSubdivision?: (time: number) => void;
@@ -93,12 +97,14 @@ export class Scheduler {
     // the loop below, even if this tick was called later than usual.
     if (this.nextTime < now - this.lookahead) this.skipMissed(now);
     while (this.nextTime < now + this.lookahead) {
-      const pattern = this.opts.getPattern();
-      const beatsPerBar = Math.max(1, pattern.beatsPerBar);
+      let pattern = this.opts.getPattern(this.barIndex);
+      let beatsPerBar = Math.max(1, pattern.beatsPerBar);
       if (this.beatInBar >= beatsPerBar) {
         // The signature shrank mid-bar: start a new bar instead of overflowing.
         this.beatInBar = 0;
         this.barIndex++;
+        pattern = this.opts.getPattern(this.barIndex);
+        beatsPerBar = Math.max(1, pattern.beatsPerBar);
       }
       const duration = secondsPerBeat(pattern.bpm) / pattern.pulsesPerBeat;
       const beat: BeatEvent = {
@@ -108,12 +114,13 @@ export class Scheduler {
         beatsPerBar,
         barIndex: this.barIndex,
         level: pattern.levels[this.beatInBar] ?? (this.beatInBar === 0 ? 'accent' : 'normal'),
+        silent: pattern.silent ?? false,
       };
       this.stats.scheduled++;
       this.stats.minLead = Math.min(this.stats.minLead, beat.time - now);
       this.opts.onBeat(beat);
       const subdivision = Math.max(1, pattern.subdivision);
-      for (let k = 1; k < subdivision; k++) {
+      for (let k = 1; k < subdivision && !beat.silent; k++) {
         if (!isSubOn(pattern.subOff ?? [], subdivision, this.beatInBar, k)) continue;
         this.opts.onSubdivision?.(this.nextTime + (duration * k) / subdivision);
       }
@@ -128,7 +135,7 @@ export class Scheduler {
 
   /** After a stall, jump forward on the same grid instead of playing a burst of late clicks. */
   private skipMissed(now: number): void {
-    const { bpm, beatsPerBar, pulsesPerBeat } = this.opts.getPattern();
+    const { bpm, beatsPerBar, pulsesPerBeat } = this.opts.getPattern(this.barIndex);
     const duration = secondsPerBeat(bpm) / pulsesPerBeat;
     const missed = Math.ceil((now - this.nextTime) / duration);
     this.nextTime += missed * duration;

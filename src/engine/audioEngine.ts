@@ -10,8 +10,11 @@ export type SoundSlot = 'accent' | 'normal';
 export type PolySoundSlot = 'polyA' | 'polyB';
 
 export interface AudioEngineOptions {
-  getPattern: () => Pattern;
+  getPattern: (barIndex: number) => Pattern;
   getPolyPattern: () => PolyPattern;
+  /** The standard scheduler is about to start counting from bar 0. */
+  onRunStart?: () => void;
+  onRunStop?: () => void;
 }
 
 // 50ms of silence, looped. iOS Safari puts a page in the "Ambient" audio session category
@@ -77,6 +80,8 @@ export class AudioEngine {
   private readonly scheduler: Scheduler;
   private readonly polyScheduler: PolyScheduler;
   private readonly getPolyPattern: () => PolyPattern;
+  private readonly onRunStart: (() => void) | undefined;
+  private readonly onRunStop: (() => void) | undefined;
   private readonly worker: Worker;
   private readonly buffers: Record<SoundSlot, AudioBuffer | null> = { accent: null, normal: null };
   private readonly polyBuffers: Record<PolySoundSlot, AudioBuffer | null> = {
@@ -98,6 +103,8 @@ export class AudioEngine {
 
   constructor(opts: AudioEngineOptions) {
     this.getPolyPattern = opts.getPolyPattern;
+    this.onRunStart = opts.onRunStart;
+    this.onRunStop = opts.onRunStop;
     this.scheduler = new Scheduler({
       getPattern: opts.getPattern,
       onBeat: (b) => this.playBeat(b),
@@ -211,6 +218,7 @@ export class AudioEngine {
     if (this.getPolyPattern().polyrhythm.enabled) {
       this.polyScheduler.start(now);
     } else {
+      this.onRunStart?.();
       this.scheduler.start(now);
     }
     this.worker.postMessage('start');
@@ -234,11 +242,17 @@ export class AudioEngine {
     this.polyTimelineA.clear();
     this.polyTimelineB.clear();
     const now = this.ctx.currentTime;
-    if (poly) this.polyScheduler.start(now);
-    else this.scheduler.start(now);
+    if (poly) {
+      this.onRunStop?.();
+      this.polyScheduler.start(now);
+    } else {
+      this.onRunStart?.();
+      this.scheduler.start(now);
+    }
   }
 
   stop(): void {
+    this.onRunStop?.();
     this.scheduler.stop();
     this.polyScheduler.stop();
     this.worker.postMessage('stop');
@@ -334,7 +348,7 @@ export class AudioEngine {
 
   private playBeat(beat: BeatEvent): void {
     this.timeline.push(beat);
-    if (beat.level === 'mute') return;
+    if (beat.silent || beat.level === 'mute') return;
     // `medium` borrows the accent buffer (no separate sound slot) at a quieter gain, sitting
     // between the unaccented click and a full accent.
     const buffer = this.buffers[beat.level === 'medium' ? 'accent' : beat.level];
