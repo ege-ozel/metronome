@@ -95,3 +95,13 @@ Testers Community ("The Pack" app, user has 140 moons, 100 to enter):
     `settings put global stay_on_while_plugged_in 0`.
 - In Git Bash, prefix adb commands that take device paths with `MSYS_NO_PATHCONV=1`.
 - Keep turns economical; no reflexive test/build runs for tiny changes.
+
+## Round 1: idle stop, count-in, swing (2026-12-24)
+
+- Training modes above are merged into `master` and pushed.
+- On branch `feature/count-in-swing` (not merged): count-in of 0/1/2 bars, swing 50-75 % for
+  eighths and sixteenths, stop after 1 hour without input (skipped while a practice countdown
+  runs), visualiser capped near 60 fps. Waits for the owner to listen before merging.
+- Agreed order after it: setlist, share by link, practice log; then a drum writing screen; then
+  microphone timing.
+
