@@ -37,7 +37,25 @@ export interface CustomPreset {
 export const MAX_CUSTOM_PRESETS = 20;
 export const MAX_PRESET_NAME_LENGTH = 32;
 
+export interface TrainerSettings {
+  speedOn: boolean;
+  targetBpm: number;
+  /** BPM added at each step. */
+  stepBpm: number;
+  /** Bars between steps. */
+  everyBars: number;
+  silentOn: boolean;
+  playBars: number;
+  muteBars: number;
+}
+
+export const MAX_STEP_BPM = 20;
+export const MAX_STEP_BARS = 32;
+export const MAX_SILENT_CYCLE_BARS = 16;
+
 export interface Settings {
+  /** Speed trainer and silent bars. */
+  trainer: TrainerSettings;
   bpm: number;
   beatsPerBar: number;
   beatUnit: BeatUnit;
@@ -91,6 +109,15 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  trainer: {
+    speedOn: false,
+    targetBpm: 140,
+    stepBpm: 2,
+    everyBars: 4,
+    silentOn: false,
+    playBars: 3,
+    muteBars: 1,
+  },
   bpm: 120,
   beatsPerBar: 4,
   beatUnit: 4,
@@ -148,6 +175,7 @@ export function nodeStyleForTheme(theme: ThemeName, style: NodeStyleName): NodeS
 export function defaultSettings(): Settings {
   return {
     ...DEFAULT_SETTINGS,
+    trainer: { ...DEFAULT_SETTINGS.trainer },
     levels: [...DEFAULT_SETTINGS.levels],
     subOff: [],
     customPresets: [],
@@ -369,6 +397,23 @@ function sanitizeCustomPresets(v: unknown): CustomPreset[] {
   return presets;
 }
 
+function sanitizeTrainer(raw: unknown): TrainerSettings {
+  const r: Record<string, unknown> =
+    typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const d = DEFAULT_SETTINGS.trainer;
+  const int = (v: unknown, max: number, fallback: number): number =>
+    isIntInRange(v, 1, max) ? v : fallback;
+  return {
+    speedOn: typeof r.speedOn === 'boolean' ? r.speedOn : d.speedOn,
+    targetBpm: typeof r.targetBpm === 'number' ? clampBpm(r.targetBpm) : d.targetBpm,
+    stepBpm: int(r.stepBpm, MAX_STEP_BPM, d.stepBpm),
+    everyBars: int(r.everyBars, MAX_STEP_BARS, d.everyBars),
+    silentOn: typeof r.silentOn === 'boolean' ? r.silentOn : d.silentOn,
+    playBars: int(r.playBars, MAX_SILENT_CYCLE_BARS, d.playBars),
+    muteBars: int(r.muteBars, MAX_SILENT_CYCLE_BARS, d.muteBars),
+  };
+}
+
 export function sanitizeSettings(raw: unknown): Settings {
   const r: Record<string, unknown> =
     typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -384,6 +429,7 @@ export function sanitizeSettings(raw: unknown): Settings {
       ? (r.polyrhythm as Record<string, unknown>)
       : {};
   return {
+    trainer: sanitizeTrainer(r.trainer),
     bpm: typeof r.bpm === 'number' ? clampBpm(r.bpm) : d.bpm,
     beatsPerBar,
     beatUnit: isBeatUnit(r.beatUnit) ? r.beatUnit : d.beatUnit,
