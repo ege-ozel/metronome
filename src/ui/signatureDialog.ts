@@ -9,7 +9,7 @@ import {
   withSubdivision,
 } from '../state/settings';
 import type { Store } from '../state/store';
-import { byId, closeOnBackdropClick } from './dom';
+import { byId, closeOnBackdropClick, updateRangeFill } from './dom';
 import { mountHoldRepeat } from './holdRepeat';
 import { mountIntegerInput } from './numericInput';
 
@@ -24,6 +24,9 @@ export function mountSignatureDialog({ store }: { store: Store<Settings> }): voi
   );
   const presetButtons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-preset]'));
   const compoundHint = byId('subdivisionCompoundHint');
+  const swingInput = byId<HTMLInputElement>('swingInput');
+  const swingValue = byId('swingValue');
+  swingInput.addEventListener('input', () => store.set({ swing: Number(swingInput.value) }));
   const subHint = byId('subHint');
   const sigResultTop = byId('sigResultTop');
   const sigResultBottom = byId('sigResultBottom');
@@ -154,6 +157,11 @@ export function mountSignatureDialog({ store }: { store: Store<Settings> }): voi
     }
     // Outside poly mode the hint always keeps its line (just invisible when it doesn't apply), so
     // toggling a compound meter never shifts the rest of the sheet.
+    swingInput.value = String(s.swing);
+    swingValue.textContent = `${s.swing}%`;
+    const effective = patternFromSettings(s).subdivision;
+    swingInput.disabled = effective !== 2 && effective !== 4;
+    updateRangeFill(swingInput);
     compoundHint.hidden = s.polyrhythm.enabled;
     compoundHint.classList.toggle('is-idle', !compound);
     subHint.hidden = patternFromSettings(s).subdivision <= 1;

@@ -1,6 +1,6 @@
 import { beatPhase } from '../engine/beatTimeline';
-import { subOffset } from '../engine/timing';
 import type { BeatEvent } from '../engine/scheduler';
+import { subOffset } from '../engine/timing';
 import { type BeatLevel, isSubOn } from '../state/settings';
 import { GLOW_SECONDS, glowIntensity, MUTE_GLOW_SCALE } from './geometry';
 

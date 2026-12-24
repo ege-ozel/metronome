@@ -453,6 +453,10 @@
         <button type="button" role="radio" class="chip" data-subdivision="8" aria-checked="false" data-i18n="subdivision.thirtyseconds">32nds</button>
       </div>
       <p class="sub-label" id="subdivisionCompoundHint" data-i18n="subdivision.compoundHint" hidden>Eighths are already the beat's subdivision</p>
+      <div class="field" data-standard-block>
+        <span><span data-i18n="swing.label">Swing</span> <span id="swingValue" class="field-value">50%</span></span>
+        <input id="swingInput" type="range" min="50" max="75" step="1" data-i18n-aria-label="swing.label" aria-label="Swing" />
+      </div>
       <div class="field sig-beats-field" data-standard-block>
         <span>
           <span data-i18n="beats.label">Beats</span>
@@ -519,6 +523,12 @@
         <h2 id="trainerTitle" data-i18n="trainer.title">Training</h2>
         <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
       </form>
+      <h3 class="sheet-sub" data-i18n="countIn.label">Count-in</h3>
+      <div class="unit-row" role="radiogroup" data-i18n-aria-label="countIn.label" aria-label="Count-in">
+        <button type="button" role="radio" class="chip" data-countin="0" aria-checked="true" data-i18n="subdivision.off">Off</button>
+        <button type="button" role="radio" class="chip" data-countin="1" aria-checked="false" data-i18n="countIn.one">1 bar</button>
+        <button type="button" role="radio" class="chip" data-countin="2" aria-checked="false" data-i18n="countIn.two">2 bars</button>
+      </div>
       <div class="sub-head">
         <h3 class="sheet-sub" data-i18n="trainer.speed">Speed trainer</h3>
         <button type="button" class="chip" data-toggle="speedOn" aria-pressed="false">Off</button>
@@ -672,6 +682,14 @@
         </div>
 
         <h3 class="sheet-sub" data-i18n="menu.advanced">Advanced</h3>
+        <div class="field">
+          <span>
+            <span data-i18n="autoStop.label">Stop after 1 hour idle</span>
+            <button type="button" id="autoStopToggle" class="switch" role="switch" aria-checked="true" data-i18n-aria-label="autoStop.label" aria-label="Stop after 1 hour idle">
+              <span class="switch-knob"></span>
+            </button>
+          </span>
+        </div>
         <label class="field">
           <span><span data-i18n="syncOffset.label">Visual sync offset</span> <span class="field-value"><input type="text" id="offsetValue" class="field-value-input numeric-text-input" inputmode="decimal" enterkeyhint="done" maxlength="4" pattern="-?[0-9]*" min="-200" max="200" value="0" data-i18n-aria-label="syncOffset.ariaLabel" aria-label="Visual sync offset in milliseconds" /> ms</span></span>
           <input id="offsetInput" type="range" min="-200" max="200" step="1" />

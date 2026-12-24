@@ -17,7 +17,17 @@ import { createConfirmGate } from './confirmGate';
 import { byId, updateRangeFill } from './dom';
 import { mountIntegerInput } from './numericInput';
 
+/** The "stop after an hour" switch lives in the drawer's Advanced section. */
+function mountAutoStopToggle(store: Store<Settings>): void {
+  const toggle = byId<HTMLButtonElement>('autoStopToggle');
+  toggle.addEventListener('click', () => store.set({ autoStop: !store.get().autoStop }));
+  const render = (s: Settings) => toggle.setAttribute('aria-checked', String(s.autoStop));
+  render(store.get());
+  store.subscribe(render);
+}
+
 export function mountMenuDrawer({ store }: { store: Store<Settings> }): void {
+  mountAutoStopToggle(store);
   const drawer = byId<HTMLDialogElement>('menuDrawer');
   const offsetInput = byId<HTMLInputElement>('offsetInput');
   const offsetValue = byId<HTMLInputElement>('offsetValue');

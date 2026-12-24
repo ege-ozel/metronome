@@ -11,7 +11,7 @@ import { NodeSpriteCache, spriteSize } from './nodeSprite';
 import { computePolyFrame } from './polyFrame';
 import { polyStageLayout, usePolyConcentricLayout } from './polyGeometry';
 import { drawPolyrhythm, polyLayerTheme } from './polyrhythm';
-import { shouldAnimate } from './renderPolicy';
+import { frameDue, shouldAnimate } from './renderPolicy';
 import { subDotAt, subDotLayout, subFanDotAt, subFanLayout } from './subDots';
 import type { VizTheme } from './types';
 
@@ -283,8 +283,15 @@ export class VizController {
     this.invalidate();
   }
 
-  private readonly onFrame = (): void => {
+  private lastFrameMs = 0;
+
+  private readonly onFrame = (now: number): void => {
     this.raf = 0;
+    if (this.source.running() && !frameDue(now, this.lastFrameMs)) {
+      this.invalidate();
+      return;
+    }
+    this.lastFrameMs = now;
     try {
       this.render();
     } catch (err) {
@@ -408,6 +415,7 @@ export class VizController {
       // Effective clicks per beat, exactly as the scheduler plays them (1 in compound meters).
       subdivision: sub,
       subOff: patternFromSettings(s).subOff ?? [],
+      swing: s.swing,
     });
     const subFanFrac = this.subFanFrac();
     if (this.subFan && subFanFrac > 0) frame.subFan = { beat: this.subFan.beat, frac: subFanFrac };

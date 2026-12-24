@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { type BeatEvent, type Pattern, Scheduler } from '../../src/engine/scheduler';
 import { subOffset } from '../../src/engine/timing';
+import { isIdleTooLong } from '../../src/state/autoStop';
 import { sanitizeSettings } from '../../src/state/settings';
 import { isSilentBar } from '../../src/state/trainer';
-import { isIdleTooLong } from '../../src/state/autoStop';
 import { computeFrame } from '../../src/viz/frame';
 import { frameDue } from '../../src/viz/renderPolicy';
 

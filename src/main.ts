@@ -4,6 +4,7 @@ import type { Pattern } from './engine/scheduler';
 import { applyLanguage, applyTranslations, format, t } from './i18n/i18n';
 import { SoundLibrary } from './sounds/soundLibrary';
 import { SoundStore } from './sounds/soundStore';
+import { isIdleTooLong } from './state/autoStop';
 import { barCounterFinished, formatBarCounter, formatIdleBarCounter } from './state/barCounter';
 import { formatTimeLeft, practiceProgressPercent } from './state/practiceTimer';
 import {
@@ -137,6 +138,14 @@ const engine = new AudioEngine({
       cachedSettings = s;
       cachedPattern = patternFromSettings(s);
     }
+    // Count-in: a plain click on every beat at the chosen tempo.
+    if (barIndex < 0) {
+      return {
+        ...cachedPattern,
+        levels: cachedPattern.levels.map((_, i) => (i === 0 ? 'accent' : 'normal')),
+        subdivision: 1,
+      };
+    }
     const { speedOn, silentOn } = s.trainer;
     if (!speedOn && !silentOn) return cachedPattern;
     return {
@@ -145,6 +154,7 @@ const engine = new AudioEngine({
       silent: isSilentBar(s.trainer, barIndex),
     };
   },
+  getCountInBars: () => store.get().trainer.countInBars,
   onRunStart: () => {
     trainer.start(store.get().bpm);
     heardBar = 0;
@@ -250,7 +260,7 @@ const viz = new VizController(
   () => store.get(),
   (index) => store.set({ levels: cycleBeatLevel(store.get().levels, index) }),
   (level, barIndex, silent) => {
-    heardBar = barIndex;
+    heardBar = Math.max(0, barIndex);
     const { trainer: training } = store.get();
     if (trainerRunning && training.speedOn) followRamp(trainer.bpmAt(training, barIndex));
     if (level === 'accent' && !silent) knob.flash();
@@ -263,7 +273,8 @@ const viz = new VizController(
       navigator.vibrate(level === 'accent' ? 30 : level === 'medium' ? 20 : 12);
     }
     const { targetBars, loopCount } = store.get();
-    barCounter.textContent = formatBarCounter(barIndex, targetBars, loopCount);
+    barCounter.textContent =
+      barIndex < 0 ? t('countIn.counter') : formatBarCounter(barIndex, targetBars, loopCount);
     // Reaching the start of the bar past the target (across every loop) means the song
     // already played in full.
     if (barCounterFinished(barIndex, targetBars, loopCount)) {
@@ -496,9 +507,26 @@ mountDeleteConfirm(barCounterDeleteBtn, () => {
   store.set({ targetBars: 0 });
 });
 
+// Stop after an hour without input, so a forgotten metronome does not run (and keep the screen
+// on) all night. A practice countdown that is still running is left to finish.
+let lastInputMs = Date.now();
+const noteInput = (): void => {
+  lastInputMs = Date.now();
+};
+window.addEventListener('pointerdown', noteInput, true);
+window.addEventListener('keydown', noteInput, true);
+setInterval(() => {
+  const counting = practiceTotalSeconds > 0 && !practicePaused && !practiceFinished;
+  if (!engine.running || !store.get().autoStop || counting) return;
+  if (!isIdleTooLong(lastInputMs, Date.now())) return;
+  void transport.toggle();
+  toast(t('toast.autoStopped'));
+}, 30_000);
+
 const transport = mountTransport({
   engine,
   onToggle: () => {
+    noteInput();
     wakeLock.setActive(engine.running);
     knob.invalidate();
     viz.invalidate();

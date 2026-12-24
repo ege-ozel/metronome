@@ -52,6 +52,11 @@ export function mountTrainerDialog({
     button.addEventListener('click', () => patch({ [field]: !store.get().trainer[field] }));
   }
 
+  const countInButtons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-countin]'));
+  for (const button of countInButtons) {
+    button.addEventListener('click', () => patch({ countInBars: Number(button.dataset.countin) }));
+  }
+
   const inputs = new Map<NumberField, HTMLInputElement>();
   for (const row of dialog.querySelectorAll<HTMLElement>('[data-field]')) {
     const field = row.dataset.field as NumberField;
@@ -79,6 +84,10 @@ export function mountTrainerDialog({
       button.textContent = t(on ? 'trainer.on' : 'trainer.off');
       button.setAttribute('aria-pressed', String(on));
       button.classList.toggle('active', on);
+    }
+    for (const button of countInButtons) {
+      const checked = Number(button.dataset.countin) === s.trainer.countInBars;
+      button.setAttribute('aria-checked', String(checked));
     }
     for (const [field, input] of inputs) {
       // Leave a field alone while it is being typed in: clamping would fight the keystrokes.
