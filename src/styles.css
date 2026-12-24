@@ -3597,3 +3597,7 @@ html.depth-25d .knob {
     font-size: 11px;
   }
 }
+
+.drum-sheet .song-pick:disabled {
+  opacity: 0.4;
+}

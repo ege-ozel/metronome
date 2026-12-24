@@ -661,6 +661,8 @@ drumEditor = mountDrumEditor({
   engine,
   toggle: () => transport.toggle(),
   onLoadError: (error) => toast(format('toast.soundLoadError', { error })),
+  storage,
+  toast,
 });
 songs = mountSongs({
   store,

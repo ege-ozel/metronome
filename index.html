@@ -576,6 +576,14 @@
           <button type="button" class="chip" data-bar="1">2</button>
         </span>
       </div>
+      <div class="drum-row">
+        <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save loop</button>
+        <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" data-i18n="drums.addLoop">Add loop</button>
+      </div>
+      <div id="drumLibrary" hidden>
+        <p id="drumLibraryEmpty" class="sub-label" data-i18n="drums.noLoops">No saved loops yet.</p>
+        <ul id="drumLibraryList" class="song-list"></ul>
+      </div>
       <div class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>
       <p class="sub-label" data-i18n="drums.hint">Tap a square: normal, accent, ghost, off.</p>
       <div class="drum-row">

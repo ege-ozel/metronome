@@ -3,6 +3,7 @@ import { type DrumHit, drumHits } from '../engine/drumPlayer';
 import type { BeatEvent } from '../engine/scheduler';
 import { clampBpm } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
+import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
   barPosition,
   cycleStep,
@@ -75,11 +76,15 @@ export function mountDrumEditor({
   engine,
   toggle,
   onLoadError,
+  storage,
+  toast,
 }: {
   store: Store<Settings>;
   engine: AudioEngine;
   toggle: () => Promise<void>;
   onLoadError: (message: string) => void;
+  storage: Storage | undefined;
+  toast: (message: string) => void;
 }): DrumEditor {
   const dialog = byId<HTMLDialogElement>('drumDialog');
   const title = byId('drumTitle');
@@ -94,6 +99,12 @@ export function mountDrumEditor({
   const clickButton = byId<HTMLButtonElement>('drumClickBtn');
   const playButton = byId<HTMLButtonElement>('drumPlayBtn');
   const bpmText = byId('drumBpm');
+  const library = byId('drumLibrary');
+  const libraryList = byId('drumLibraryList');
+  const libraryButton = byId<HTMLButtonElement>('drumLoopAddBtn');
+  // Read once: the source button swaps its icon while it asks for confirmation.
+  const trashIcon = byId('drumDeleteBtn').innerHTML;
+  let loops = loadLoops(storage);
 
   let drums: Drums = { sections: [] };
   let save: (drums: Drums) => void = () => {};
@@ -151,6 +162,7 @@ export function mountDrumEditor({
     selected = 0;
     shownBar = 0;
     loop = false;
+    showLibrary(false);
     loadSamples();
     changed();
   };
@@ -253,6 +265,52 @@ export function mountDrumEditor({
     byId<HTMLButtonElement>('drumDeleteBtn').disabled = drums.sections.length === 1;
     renderPlayButton();
     renderGrid();
+    renderLibrary();
+  }
+
+  const barSteps = (): number => stepsPerBar(store.get().beatsPerBar, store.get().beatUnit);
+
+  const loopRow = (loop: DrumLoop): HTMLLIElement => {
+    const item = document.createElement('li');
+    item.className = 'song-row';
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'song-pick';
+    const name = document.createElement('span');
+    name.textContent = loop.name;
+    const meta = document.createElement('small');
+    meta.textContent = format('drums.loopMeta', { bars: loop.bars, steps: loop.stepsPerBar });
+    pick.append(name, meta);
+    // A loop only fits a bar of the same length.
+    pick.disabled = loop.stepsPerBar !== barSteps() || drums.sections.length >= MAX_SECTIONS;
+    pick.addEventListener('click', () => {
+      showLibrary(false);
+      insert(loopSection(loop));
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'practice-icon-btn is-small';
+    remove.setAttribute('aria-label', t('drums.deleteLoop'));
+    remove.innerHTML = trashIcon;
+    mountDeleteConfirm(remove, () => {
+      loops = loops.filter((other) => other.id !== loop.id);
+      saveLoops(storage, loops);
+      renderLibrary();
+    });
+    item.append(pick, remove);
+    return item;
+  };
+
+  function renderLibrary(): void {
+    if (library.hidden) return;
+    libraryList.replaceChildren(...loops.map(loopRow));
+    byId('drumLibraryEmpty').hidden = loops.length > 0;
+  }
+
+  function showLibrary(shown: boolean): void {
+    library.hidden = !shown;
+    libraryButton.setAttribute('aria-expanded', String(shown));
+    renderLibrary();
   }
 
   const renderPlayButton = (): void => {
@@ -308,6 +366,20 @@ export function mountDrumEditor({
     else lightColumn(-1);
   };
 
+  libraryButton.addEventListener('click', () => showLibrary(Boolean(library.hidden)));
+  byId('drumLoopSaveBtn').addEventListener('click', () => {
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const next = putLoop(loops, section(), barSteps(), id);
+    if (!next) {
+      toast(t('drums.libraryFull'));
+      return;
+    }
+    const added = next.length > loops.length ? next.at(-1) : undefined;
+    loops = next;
+    saveLoops(storage, loops);
+    renderLibrary();
+    toast(added ? format('drums.loopSaved', { name: added.name }) : t('drums.loopExists'));
+  });
   grid.addEventListener('click', (event) => {
     const el = (event.target as Element).closest<HTMLElement>('.drum-cell');
     if (!el) return;
