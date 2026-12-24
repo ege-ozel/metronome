@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings } from '../../src/state/settings';
 import { addPractice, PracticeSession, sanitizeLog, summarize } from '../../src/state/practiceLog';
+import { defaultSettings } from '../../src/state/settings';
 import { decodeShare, encodeShare } from '../../src/state/shareLink';
 import { captureSong, loadBook, moveSong, neighbourSong, songPatch } from '../../src/state/songs';
 
