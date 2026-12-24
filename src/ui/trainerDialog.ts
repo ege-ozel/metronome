@@ -62,6 +62,10 @@ export function mountTrainerDialog({
     mountHoldRepeat(down, () => set(store.get().trainer[field] - 1));
     mountHoldRepeat(up, () => set(store.get().trainer[field] + 1));
     mountIntegerInput(input, set);
+    // Show the stored value again after typing something out of range, or nothing.
+    input.addEventListener('blur', () => {
+      input.value = String(store.get().trainer[field]);
+    });
     inputs.set(field, input);
   }
 

@@ -3,6 +3,13 @@
 If you are a fresh session: read `CLAUDE.md` first, then this file, then act on "Next step"
 immediately.
 
+## Training modes (2026-12-24)
+
+Speed trainer and silent bars are on branch `feature/training-modes`, checked in the browser,
+not pushed or merged (pushing `master` deploys to the Android testers; ask first). Spec and plan:
+`docs/superpowers/specs|plans/2026-12-24-training-modes*`. Not yet heard by ear or tried on the
+phone. Both modes are off during polyrhythm.
+
 ## Where things stand (2026-11-16)
 
 `master` is live on Vercel. The app is set up in Play Console and build 1 is live on the internal
