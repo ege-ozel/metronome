@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeAt, edgeGlow, hitSteps } from '../../src/viz/drumGeometry';
+import { edgeAt, edgeGlow, figureAt, hitSteps } from '../../src/viz/drumGeometry';
 
 describe('hitSteps', () => {
   it('lists the steps of one bar, relative to its start', () => {
@@ -40,5 +40,40 @@ describe('edgeGlow', () => {
 
   it('is weaker for a ghost note', () => {
     expect(edgeGlow(0, 3)).toBe(0.5);
+  });
+});
+
+describe('figureAt', () => {
+  const figures = [
+    {
+      lane: 'kick',
+      points: [
+        [50, 40],
+        [50, 60],
+      ] as [number, number][],
+    },
+    {
+      lane: 'hat',
+      points: [
+        [50, 10],
+        [90, 50],
+        [50, 90],
+      ] as [number, number][],
+    },
+  ];
+  const centre: [number, number] = [50, 50];
+
+  it('takes the drum whose dot or line is nearest', () => {
+    expect(figureAt(figures, [52, 38], 14, null)).toBe('kick');
+    expect(figureAt(figures, [70, 30], 14, null)).toBe('hat');
+  });
+
+  it('follows the lines from the centre instead of the outline when given one', () => {
+    expect(figureAt(figures, [70, 30], 14, centre)).toBeNull();
+    expect(figureAt(figures, [70, 50], 14, centre)).toBe('hat');
+  });
+
+  it('answers nothing away from every figure', () => {
+    expect(figureAt(figures, [5, 5], 14, null)).toBeNull();
   });
 });

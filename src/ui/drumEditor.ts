@@ -66,6 +66,8 @@ export interface DrumEditor {
   edit(): void;
   /** What the rings show at `barIndex`: the first section before the start and after the end. */
   view(barIndex: number): DrumView | null;
+  /** The song's own name for a drum, or its usual one. */
+  laneName(lane: Lane): string;
   repeatSongOn(): boolean;
   toggleRepeatSong(): void;
   toggleClick(): void;
@@ -621,6 +623,7 @@ export function mountDrumEditor({
         playing: at !== null,
       };
     },
+    laneName,
     repeatSongOn: () => repeatSong,
     toggleRepeatSong,
     toggleClick,

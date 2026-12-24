@@ -1,8 +1,10 @@
 import type { AudioEngine } from '../engine/audioEngine';
 import { format, t } from '../i18n/i18n';
+import type { Lane } from '../state/drums';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
-import { drawDrumRings, type RingStyle } from '../viz/drumRings';
+import type { Point } from '../viz/drumGeometry';
+import { drawDrumRings, laneAt, RING_STYLES, type RingStyle } from '../viz/drumRings';
 import { frameDue } from '../viz/renderPolicy';
 import { byId } from './dom';
 import type { DrumEditor } from './drumEditor';
@@ -35,7 +37,10 @@ export function mountDrumStage({
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D is not supported in this browser.');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let style: RingStyle = storage?.getItem(STYLE_KEY) === 'edge' ? 'edge' : 'triangle';
+  let style: RingStyle =
+    RING_STYLES.find((name) => name === storage?.getItem(STYLE_KEY)) ?? 'triangle';
+  let focus: { lane: Lane; at: Point } | null = null;
+  let focusTimer: ReturnType<typeof setTimeout> | undefined;
   let frame = 0;
   let lastFrameMs = 0;
   let size = { width: 0, height: 0 };
@@ -70,6 +75,7 @@ export function mountDrumStage({
       beatsPerBar: s.beatsPerBar,
       position,
       style,
+      focus: focus && { ...focus, label: editor.laneName(focus.lane) },
       reducedMotion: reducedMotion.matches,
       light: s.theme === 'light',
       ink: css.color,
@@ -92,7 +98,7 @@ export function mountDrumStage({
   }
 
   const renderButtons = (): void => {
-    const key = style === 'edge' ? 'drums.style.edge' : 'drums.style.triangle';
+    const key = `drums.style.${style}` as const;
     styleButton.dataset.i18n = key; // so a language change translates it too
     styleButton.textContent = t(key);
     repeatButton.setAttribute('aria-pressed', String(editor.repeatSongOn()));
@@ -111,9 +117,37 @@ export function mountDrumStage({
   }).observe(canvas);
 
   styleButton.addEventListener('click', () => {
-    style = style === 'edge' ? 'triangle' : 'edge';
+    style = RING_STYLES[(RING_STYLES.indexOf(style) + 1) % RING_STYLES.length] as RingStyle;
     storage?.setItem(STYLE_KEY, style);
     renderButtons();
+    invalidate();
+  });
+  const point = (event: PointerEvent): void => {
+    const shown = editor.view(0);
+    if (!shown) return;
+    const beat = engine.running
+      ? engine.timeline.beatAt(engine.heardTime(store.get().syncOffsetMs))
+      : null;
+    const at: Point = [event.offsetX, event.offsetY];
+    const lane = laneAt(size, { ...(editor.view(beat?.barIndex ?? 0) ?? shown), style }, at);
+    clearTimeout(focusTimer);
+    focus = lane && { lane, at };
+    // A finger leaves no hover behind, so its label goes away by itself.
+    if (focus && event.pointerType !== 'mouse') {
+      focusTimer = setTimeout(() => {
+        focus = null;
+        invalidate();
+      }, 2500);
+    }
+    invalidate();
+  };
+  canvas.addEventListener('pointerdown', point);
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse') point(event);
+  });
+  canvas.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    focus = null;
     invalidate();
   });
   repeatButton.addEventListener('click', () => editor.toggleRepeatSong());

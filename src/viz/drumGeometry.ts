@@ -35,3 +35,44 @@ export function edgeAt(
 export function edgeGlow(since: number, value: number): number {
   return Math.max(0.25, 1 - since / FADE_STEPS) * (value === 3 ? 0.5 : 1);
 }
+
+export type Point = [number, number];
+
+const distanceToSegment = ([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number => {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const along = dx || dy ? ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy) : 0;
+  const t = Math.min(1, Math.max(0, along));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+};
+
+/** The drum whose figure is under `at`, within `tolerance`: a dot wins over a line. The lines are
+ *  the outline, or run from `centre` to each dot when one is given. */
+export function figureAt<L>(
+  figures: readonly { lane: L; points: readonly Point[] }[],
+  at: Point,
+  tolerance: number,
+  centre: Point | null,
+): L | null {
+  const nearest = (distance: (points: readonly Point[]) => number): L | null => {
+    let best: L | null = null;
+    let closest = tolerance;
+    for (const { lane, points } of figures) {
+      const d = distance(points);
+      if (d <= closest) {
+        best = lane;
+        closest = d;
+      }
+    }
+    return best;
+  };
+  const dot = nearest((points) => Math.min(...points.map((p) => distanceToSegment(at, p, p))));
+  if (dot !== null) return dot;
+  return nearest((points) =>
+    Math.min(
+      ...points.map((p, i) =>
+        distanceToSegment(at, centre ?? (points[(i + 1) % points.length] as Point), p),
+      ),
+    ),
+  );
+}
