@@ -50,3 +50,12 @@ describe('summary and persistence', () => {
     });
   });
 });
+
+describe('switching the trainer on mid-run', () => {
+  it('counts steps from that bar without changing the chosen tempo', () => {
+    const run = new TrainerSession();
+    run.start(80);
+    run.anchor(40);
+    expect([run.bpmAt(t, 40), run.bpmAt(t, 42), run.baseBpm]).toEqual([80, 84, 80]);
+  });
+});

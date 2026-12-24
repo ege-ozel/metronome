@@ -18,6 +18,7 @@ import {
   toggleSub,
 } from './state/settings';
 import { createStore } from './state/store';
+import { isSilentBar, TrainerSession } from './state/trainer';
 import { mountBarCounterDialog } from './ui/barCounterDialog';
 import { mountClickFx } from './ui/clickFx';
 import { mountControls } from './ui/controls';
@@ -38,6 +39,7 @@ import { mountSignatureDialog } from './ui/signatureDialog';
 import { mountSoundDialog } from './ui/soundDialog';
 import { createSoundPreview } from './ui/soundPreview';
 import { createToast } from './ui/toast';
+import { mountTrainerDialog } from './ui/trainerDialog';
 import { mountTransport } from './ui/transport';
 import { mountVizSwitch } from './ui/vizSwitch';
 import { createWakeLock } from './ui/wakeLock';
@@ -53,7 +55,21 @@ function safeLocalStorage(): Storage | undefined {
 
 const storage = safeLocalStorage();
 const store = createStore<Settings>(loadSettings(storage));
-store.subscribe((s) => saveSettings(storage, s));
+
+// Training modes. While the standard beat plays, the dial follows the ramped tempo; what gets
+// saved, and restored on stop, is the tempo the user chose.
+const trainer = new TrainerSession();
+let trainerRunning = false;
+let heardBar = 0;
+let followingRamp = false;
+const startBpm = (): number => (trainerRunning ? trainer.baseBpm : store.get().bpm);
+store.subscribe((s) => saveSettings(storage, { ...s, bpm: startBpm() }));
+const followRamp = (bpm: number): void => {
+  if (bpm === store.get().bpm) return;
+  followingRamp = true;
+  store.set({ bpm });
+  followingRamp = false;
+};
 
 const barCounter = byId('barCounter');
 const barCounterDeleteBtn = byId<HTMLButtonElement>('barCounterDeleteBtn');
@@ -115,13 +131,29 @@ const errorFloor = mountErrorFloor({
 let cachedSettings: Settings | null = null;
 let cachedPattern: Pattern | null = null;
 const engine = new AudioEngine({
-  getPattern: () => {
+  getPattern: (barIndex) => {
     const s = store.get();
     if (s !== cachedSettings || !cachedPattern) {
       cachedSettings = s;
       cachedPattern = patternFromSettings(s);
     }
-    return cachedPattern;
+    const { speedOn, silentOn } = s.trainer;
+    if (!speedOn && !silentOn) return cachedPattern;
+    return {
+      ...cachedPattern,
+      bpm: speedOn ? trainer.bpmAt(s.trainer, barIndex) : s.bpm,
+      silent: isSilentBar(s.trainer, barIndex),
+    };
+  },
+  onRunStart: () => {
+    trainer.start(store.get().bpm);
+    heardBar = 0;
+    trainerRunning = true;
+  },
+  onRunStop: () => {
+    if (!trainerRunning) return;
+    trainerRunning = false;
+    followRamp(trainer.baseBpm);
   },
   getPolyPattern: () => store.get(),
 });
@@ -129,6 +161,12 @@ engine.setVolume(store.get().volume);
 engine.setAccentGain(store.get().accentGain);
 engine.setMediumGain(store.get().mediumGain);
 engine.setNormalGain(store.get().normalGain);
+// A tempo change that did not come from the ramp is the user's: restart the ramp from there.
+store.subscribe((s, prev) => {
+  if (!trainerRunning || followingRamp) return;
+  if (s.bpm !== prev.bpm) trainer.rebase(s.bpm, heardBar);
+  else if (s.trainer.speedOn && !prev.trainer.speedOn) trainer.anchor(heardBar);
+});
 store.subscribe((s, prev) => {
   if (s.volume !== prev.volume) engine.setVolume(s.volume);
   if (s.accentGain !== prev.accentGain) engine.setAccentGain(s.accentGain);
@@ -211,12 +249,17 @@ const viz = new VizController(
   },
   () => store.get(),
   (index) => store.set({ levels: cycleBeatLevel(store.get().levels, index) }),
-  (level, barIndex) => {
-    if (level === 'accent') knob.flash();
+  (level, barIndex, silent) => {
+    heardBar = barIndex;
+    const { trainer: training } = store.get();
+    if (trainerRunning && training.speedOn) followRamp(trainer.bpmAt(training, barIndex));
+    if (level === 'accent' && !silent) knob.flash();
     dialHub.classList.remove('pulse');
-    void dialHub.offsetWidth; // restart the animation even if it's already mid-pulse
-    dialHub.classList.add('pulse');
-    if (store.get().haptics && level !== 'mute' && navigator.vibrate) {
+    if (!silent) {
+      void dialHub.offsetWidth; // restart the animation even if it's already mid-pulse
+      dialHub.classList.add('pulse');
+    }
+    if (store.get().haptics && !silent && level !== 'mute' && navigator.vibrate) {
       navigator.vibrate(level === 'accent' ? 30 : level === 'medium' ? 20 : 12);
     }
     const { targetBars, loopCount } = store.get();
@@ -508,6 +551,7 @@ mountControls({ store, toggle: transport.toggle });
 mountSignatureDialog({ store });
 mountPolyrhythmControls({ store });
 mountBarCounterDialog({ store, toast });
+mountTrainerDialog({ store, startBpm });
 mountPracticeTimerDialog({
   store,
   // Only Start applies a new length: editing it in the dialog leaves a running timer alone.

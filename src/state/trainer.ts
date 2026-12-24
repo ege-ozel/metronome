@@ -38,6 +38,11 @@ export class TrainerSession {
     this.anchorBar = barIndex;
   }
 
+  /** Counts the steps from `barIndex` on, keeping the chosen tempo (mode switched on mid-run). */
+  anchor(barIndex: number): void {
+    this.anchorBar = barIndex;
+  }
+
   bpmAt(t: TrainerSettings, barIndex: number): number {
     return rampBpm(this.base, t, barIndex - this.anchorBar);
   }

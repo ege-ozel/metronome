@@ -77,7 +77,7 @@ export class VizController {
     private readonly getSettings: () => Settings,
     private readonly onBeatTap?: (index: number) => void,
     /** Fires once at the onset of each heard beat (glow rising from its prior decay). */
-    private readonly onBeatStart?: (level: BeatLevel, barIndex: number) => void,
+    private readonly onBeatStart?: (level: BeatLevel, barIndex: number, silent: boolean) => void,
     private readonly onPolyBeatTap?: (layer: 'A' | 'B', index: number) => void,
     /** Reported once (see `renderErrorLogged`) if `render()` throws, so the same log+toast
      *  pipeline other uncaught errors go through also covers a broken render loop. */
@@ -383,7 +383,7 @@ export class VizController {
       drawPolyrhythm(this.ctx, this.size, frame, this.theme, this.sprites, s.nodeStyle);
       if (frame.glowA > this.lastGlow && beatA) {
         const level = s.polyrhythm.levelsA[beatA.index] ?? 'normal';
-        this.onBeatStart?.(level, beatA.cycleIndex);
+        this.onBeatStart?.(level, beatA.cycleIndex, false);
       }
       this.lastGlow = frame.glowA;
       // Keep the animation loop alive while any pair is still mid-split, even if the metronome
@@ -411,12 +411,14 @@ export class VizController {
     });
     const subFanFrac = this.subFanFrac();
     if (this.subFan && subFanFrac > 0) frame.subFan = { beat: this.subFan.beat, frac: subFanFrac };
+    // Silent bars trainer: hide the visuals too, following the heard beat.
+    this.canvas.classList.toggle('is-silent', this.source.running() && (beat?.silent ?? false));
     const visualizer = s.visualizer === 'linear' ? linearVisualizer : circularVisualizer;
     visualizer.draw(this.ctx, this.size, frame, this.theme, this.sprites, s.nodeStyle);
     if (frame.glow > this.lastGlow) {
       const level =
         frame.levels[frame.activeBeat] ?? (frame.activeBeat === 0 ? 'accent' : 'normal');
-      this.onBeatStart?.(level, beat?.barIndex ?? 0);
+      this.onBeatStart?.(level, beat?.barIndex ?? 0, beat?.silent ?? false);
     }
     this.lastGlow = frame.glow;
     // Keep the fan's open/close animation running even while the metronome is stopped.

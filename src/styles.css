@@ -3297,3 +3297,19 @@ html.depth-25d .knob {
     inset 0 1px 3px rgb(60 50 30 / 0.14),
     0 0 0 1px rgb(60 50 30 / 0.18);
 }
+
+/* Training modes: the button shares the loop pill's row; silent bars blank the visualiser. */
+.trainer-btn {
+  white-space: nowrap;
+  font-size: 13px;
+  padding-inline: 12px;
+}
+.trainer-btn.is-on {
+  border-color: var(--select);
+}
+.trainer-btn:disabled {
+  opacity: 0.45;
+}
+#viz.is-silent {
+  opacity: 0;
+}

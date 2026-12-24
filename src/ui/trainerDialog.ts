@@ -1,0 +1,86 @@
+import { clampBpm } from '../engine/timing';
+import { t } from '../i18n/i18n';
+import {
+  MAX_SILENT_CYCLE_BARS,
+  MAX_STEP_BARS,
+  MAX_STEP_BPM,
+  type Settings,
+  type TrainerSettings,
+} from '../state/settings';
+import type { Store } from '../state/store';
+import { trainerSummary } from '../state/trainer';
+import { byId, closeOnBackdropClick } from './dom';
+import { mountHoldRepeat } from './holdRepeat';
+import { mountIntegerInput } from './numericInput';
+
+type NumberField = 'targetBpm' | 'stepBpm' | 'everyBars' | 'playBars' | 'muteBars';
+type ToggleField = 'speedOn' | 'silentOn';
+
+const clampTo =
+  (max: number) =>
+  (n: number): number =>
+    Math.min(max, Math.max(1, n));
+
+const NUMBER_FIELDS: Record<NumberField, (n: number) => number> = {
+  targetBpm: clampBpm,
+  stepBpm: clampTo(MAX_STEP_BPM),
+  everyBars: clampTo(MAX_STEP_BARS),
+  playBars: clampTo(MAX_SILENT_CYCLE_BARS),
+  muteBars: clampTo(MAX_SILENT_CYCLE_BARS),
+};
+
+export function mountTrainerDialog({
+  store,
+  startBpm,
+}: {
+  store: Store<Settings>;
+  /** The tempo the ramp starts from: the dial's value before any steps were added. */
+  startBpm: () => number;
+}): void {
+  const dialog = byId<HTMLDialogElement>('trainerDialog');
+  const openButton = byId<HTMLButtonElement>('trainerBtn');
+  closeOnBackdropClick(dialog);
+  openButton.addEventListener('click', () => dialog.showModal());
+
+  const patch = (change: Partial<TrainerSettings>): void => {
+    store.set({ trainer: { ...store.get().trainer, ...change } });
+  };
+
+  const toggles = Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-toggle]'));
+  for (const button of toggles) {
+    const field = button.dataset.toggle as ToggleField;
+    button.addEventListener('click', () => patch({ [field]: !store.get().trainer[field] }));
+  }
+
+  const inputs = new Map<NumberField, HTMLInputElement>();
+  for (const row of dialog.querySelectorAll<HTMLElement>('[data-field]')) {
+    const field = row.dataset.field as NumberField;
+    const [down, up] = row.querySelectorAll('button');
+    const input = row.querySelector('input');
+    if (!down || !up || !input) throw new Error(`Incomplete trainer field ${field}`);
+    const set = (n: number) => patch({ [field]: NUMBER_FIELDS[field](n) });
+    mountHoldRepeat(down, () => set(store.get().trainer[field] - 1));
+    mountHoldRepeat(up, () => set(store.get().trainer[field] + 1));
+    mountIntegerInput(input, set);
+    inputs.set(field, input);
+  }
+
+  const render = (s: Settings): void => {
+    const summary = s.polyrhythm.enabled ? '' : trainerSummary(s.trainer, startBpm());
+    openButton.textContent = summary || t('trainer.title');
+    openButton.disabled = s.polyrhythm.enabled;
+    openButton.classList.toggle('is-on', summary !== '');
+    for (const button of toggles) {
+      const on = s.trainer[button.dataset.toggle as ToggleField];
+      button.textContent = t(on ? 'trainer.on' : 'trainer.off');
+      button.setAttribute('aria-pressed', String(on));
+      button.classList.toggle('active', on);
+    }
+    for (const [field, input] of inputs) {
+      // Leave a field alone while it is being typed in: clamping would fight the keystrokes.
+      if (document.activeElement !== input) input.value = String(s.trainer[field]);
+    }
+  };
+  render(store.get());
+  store.subscribe(render);
+}

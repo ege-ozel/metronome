@@ -329,6 +329,7 @@
         <section class="panel controls" data-i18n-aria-label="controls.ariaLabel" aria-label="Tempo controls">
           <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
           <div class="bar-counter-wrap">
+            <button type="button" id="trainerBtn" class="bar-counter trainer-btn">Training</button>
             <button type="button" id="barCounterDeleteBtn" class="practice-icon-btn is-small" data-i18n-aria-label="barCounter.deleteAriaLabel" aria-label="Turn off loop" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
@@ -510,6 +511,51 @@
         <button type="button" role="radio" class="chip" data-loop="4" aria-checked="false">4×</button>
         <button type="button" role="radio" class="chip" data-loop="8" aria-checked="false">8×</button>
         <button type="button" role="radio" class="chip" data-loop="0" aria-checked="false" data-i18n-aria-label="barCounter.loopInfiniteAriaLabel" aria-label="Infinite">∞</button>
+      </div>
+    </dialog>
+
+    <dialog id="trainerDialog" class="sheet" aria-labelledby="trainerTitle">
+      <form method="dialog" class="sheet-head">
+        <h2 id="trainerTitle" data-i18n="trainer.title">Training</h2>
+        <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
+      </form>
+      <div class="sub-head">
+        <h3 class="sheet-sub" data-i18n="trainer.speed">Speed trainer</h3>
+        <button type="button" class="chip" data-toggle="speedOn" aria-pressed="false">Off</button>
+      </div>
+      <p class="sub-label" data-i18n="trainer.target"></p>
+      <div class="num-picker num-picker--row" data-field="targetBpm">
+        <button type="button" class="round-step-btn">−</button>
+        <input type="text" id="trainerTarget" class="num-value numeric-text-input" inputmode="numeric" enterkeyhint="done" maxlength="3" value="140" data-i18n-aria-label="trainer.target" />
+        <button type="button" class="round-step-btn">+</button>
+      </div>
+      <p class="sub-label" data-i18n="trainer.step"></p>
+      <div class="num-picker num-picker--row" data-field="stepBpm">
+        <button type="button" class="round-step-btn">−</button>
+        <input type="text" id="trainerStep" class="num-value numeric-text-input" inputmode="numeric" enterkeyhint="done" maxlength="2" value="2" data-i18n-aria-label="trainer.step" />
+        <button type="button" class="round-step-btn">+</button>
+      </div>
+      <p class="sub-label" data-i18n="trainer.every"></p>
+      <div class="num-picker num-picker--row" data-field="everyBars">
+        <button type="button" class="round-step-btn">−</button>
+        <input type="text" id="trainerEvery" class="num-value numeric-text-input" inputmode="numeric" enterkeyhint="done" maxlength="2" value="4" data-i18n-aria-label="trainer.every" />
+        <button type="button" class="round-step-btn">+</button>
+      </div>
+      <div class="sub-head">
+        <h3 class="sheet-sub" data-i18n="trainer.silent">Silent bars</h3>
+        <button type="button" class="chip" data-toggle="silentOn" aria-pressed="false">Off</button>
+      </div>
+      <p class="sub-label" data-i18n="trainer.play"></p>
+      <div class="num-picker num-picker--row" data-field="playBars">
+        <button type="button" class="round-step-btn">−</button>
+        <input type="text" id="trainerPlay" class="num-value numeric-text-input" inputmode="numeric" enterkeyhint="done" maxlength="2" value="3" data-i18n-aria-label="trainer.play" />
+        <button type="button" class="round-step-btn">+</button>
+      </div>
+      <p class="sub-label" data-i18n="trainer.mute"></p>
+      <div class="num-picker num-picker--row" data-field="muteBars">
+        <button type="button" class="round-step-btn">−</button>
+        <input type="text" id="trainerMute" class="num-value numeric-text-input" inputmode="numeric" enterkeyhint="done" maxlength="2" value="1" data-i18n-aria-label="trainer.mute" />
+        <button type="button" class="round-step-btn">+</button>
       </div>
     </dialog>
 
