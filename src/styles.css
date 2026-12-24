@@ -659,13 +659,35 @@ output {
    A plain pill in front of the panel, not blended into its top border — only the digits glow,
    via text-shadow + a themed color, to read as a small digital readout without turning the whole
    button into an LCD panel. */
-/* Holds the loop pill plus, while a loop is set, its small trash button to the pill's left. The
-   wrap (not the pill) is what floats over the panel's top-right corner. */
+/* The row above the panel: songs on the left, training and the bar counter on the right. It is in
+   normal flow and wraps, so nothing can cover anything else however long the labels get; the
+   stage above shrinks to make room. The bottom margin clears the practice timer's buttons, which
+   stick out of the panel's top edge. */
+.quickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 8px;
+  margin-bottom: 12px;
+}
+.quickbar .bar-counter {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+/* While the practice timer is up, its time bar sits above the panel too: make room for it. */
+.side:has(.practice-timer-buttons:not(.is-off)) .quickbar {
+  margin-bottom: 36px;
+}
+/* Holds the loop pill plus, while a loop is set, its small trash button to the pill's left. */
 .bar-counter-wrap {
-  position: absolute;
-  top: -18px;
-  right: 10px;
+  position: relative;
+  margin-left: auto;
   max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -802,6 +824,8 @@ output {
   grid-row: 3 / 4;
   grid-column: 1;
   display: grid;
+  /* A long label in the row above the panel must wrap, never widen the column. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .panel {
@@ -3257,11 +3281,6 @@ html.depth-25d .knob {
   border-color: #cbbfa6;
   box-shadow: inset 0 1px 2px rgb(60 50 30 / 0.08);
 }
-/* Bar 1 pill: sits fully inside the panel's top-right corner, clear of the border, instead of
-   straddling it. */
-:root[data-theme="light"] .bar-counter-wrap {
-  top: 10px;
-}
 /* Center hub: the canvas metal is drawn in dark brown stops (ui/dialHub.ts). Desaturating and
    lifting it here turns that into a light brushed-silver hub without touching the canvas code. */
 :root[data-theme="light"] .dial-hub {
@@ -3314,23 +3333,17 @@ html.depth-25d .knob {
   opacity: 0;
 }
 
-/* Song list: the loaded song sits on its own line above the panel, clear of the training
- * summary and bar counter however long they get. */
+/* Song list: previous / loaded song / next. */
 .song-wrap {
-  position: absolute;
-  top: -62px;
-  left: 10px;
-  max-width: 38%;
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 4px;
-  z-index: 1;
-}
-:root[data-theme="light"] .song-wrap {
-  top: -34px;
 }
 .song-name {
   min-width: 0;
+  max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -3410,10 +3423,4 @@ html.depth-25d .knob {
 .log-list.is-songs {
   opacity: 0.75;
   font-size: 13px;
-}
-
-@media (max-width: 600px) {
-  .song-wrap {
-    max-width: 90%;
-  }
 }
