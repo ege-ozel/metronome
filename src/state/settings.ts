@@ -47,15 +47,24 @@ export interface TrainerSettings {
   silentOn: boolean;
   playBars: number;
   muteBars: number;
+  /** Bars counted in before the first bar; 0 = off. */
+  countInBars: number;
 }
 
 export const MAX_STEP_BPM = 20;
 export const MAX_STEP_BARS = 32;
 export const MAX_SILENT_CYCLE_BARS = 16;
+export const MAX_COUNT_IN_BARS = 2;
+export const MIN_SWING = 50;
+export const MAX_SWING = 75;
 
 export interface Settings {
   /** Speed trainer and silent bars. */
   trainer: TrainerSettings;
+  /** Swing of eighths and sixteenths, percent; 50 = straight. */
+  swing: number;
+  /** Stop after an hour without any input. */
+  autoStop: boolean;
   bpm: number;
   beatsPerBar: number;
   beatUnit: BeatUnit;
@@ -117,7 +126,10 @@ export const DEFAULT_SETTINGS: Settings = {
     silentOn: false,
     playBars: 3,
     muteBars: 1,
+    countInBars: 0,
   },
+  swing: 50,
+  autoStop: true,
   bpm: 120,
   beatsPerBar: 4,
   beatUnit: 4,
@@ -241,6 +253,7 @@ export function patternFromSettings(s: Settings): Pattern {
     levels: s.levels,
     subdivision: compound ? 1 : s.subdivision,
     pulsesPerBeat: compound ? 3 : 1,
+    ...(s.swing !== MIN_SWING ? { swing: s.swing } : {}),
     subOff: compound ? [] : s.subOff,
   };
 }
@@ -411,6 +424,7 @@ function sanitizeTrainer(raw: unknown): TrainerSettings {
     silentOn: typeof r.silentOn === 'boolean' ? r.silentOn : d.silentOn,
     playBars: int(r.playBars, MAX_SILENT_CYCLE_BARS, d.playBars),
     muteBars: int(r.muteBars, MAX_SILENT_CYCLE_BARS, d.muteBars),
+    countInBars: isIntInRange(r.countInBars, 0, MAX_COUNT_IN_BARS) ? r.countInBars : d.countInBars,
   };
 }
 
@@ -430,6 +444,8 @@ export function sanitizeSettings(raw: unknown): Settings {
       : {};
   return {
     trainer: sanitizeTrainer(r.trainer),
+    swing: isIntInRange(r.swing, MIN_SWING, MAX_SWING) ? r.swing : d.swing,
+    autoStop: typeof r.autoStop === 'boolean' ? r.autoStop : d.autoStop,
     bpm: typeof r.bpm === 'number' ? clampBpm(r.bpm) : d.bpm,
     beatsPerBar,
     beatUnit: isBeatUnit(r.beatUnit) ? r.beatUnit : d.beatUnit,

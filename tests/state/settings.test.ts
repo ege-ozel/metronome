@@ -121,6 +121,8 @@ describe('sanitizeSettings', () => {
       language: 'en',
       depth25d: false,
       trainer: DEFAULT_SETTINGS.trainer,
+      swing: 50,
+      autoStop: true,
       polyrhythm: {
         enabled: false,
         a: 3,

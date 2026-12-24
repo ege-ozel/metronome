@@ -11,3 +11,8 @@ export interface RenderPolicyInput {
 export function shouldAnimate(input: RenderPolicyInput): boolean {
   return input.running && !input.hidden;
 }
+
+/** Caps the animation near 60 fps: 120-144 Hz screens skip every other frame. */
+export function frameDue(nowMs: number, lastMs: number): boolean {
+  return nowMs - lastMs >= 12.6;
+}

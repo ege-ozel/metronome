@@ -14,6 +14,8 @@ export interface AudioEngineOptions {
   getPolyPattern: () => PolyPattern;
   /** The standard scheduler is about to start counting from bar 0. */
   onRunStart?: () => void;
+  /** Bars to count in before bar 0, asked when playing starts. */
+  getCountInBars?: () => number;
   onRunStop?: () => void;
 }
 
@@ -82,6 +84,7 @@ export class AudioEngine {
   private readonly getPolyPattern: () => PolyPattern;
   private readonly onRunStart: (() => void) | undefined;
   private readonly onRunStop: (() => void) | undefined;
+  private readonly getCountInBars: (() => number) | undefined;
   private readonly worker: Worker;
   private readonly buffers: Record<SoundSlot, AudioBuffer | null> = { accent: null, normal: null };
   private readonly polyBuffers: Record<PolySoundSlot, AudioBuffer | null> = {
@@ -105,6 +108,7 @@ export class AudioEngine {
     this.getPolyPattern = opts.getPolyPattern;
     this.onRunStart = opts.onRunStart;
     this.onRunStop = opts.onRunStop;
+    this.getCountInBars = opts.getCountInBars;
     this.scheduler = new Scheduler({
       getPattern: opts.getPattern,
       onBeat: (b) => this.playBeat(b),
@@ -219,7 +223,7 @@ export class AudioEngine {
       this.polyScheduler.start(now);
     } else {
       this.onRunStart?.();
-      this.scheduler.start(now);
+      this.scheduler.start(now, this.getCountInBars?.() ?? 0);
     }
     this.worker.postMessage('start');
   }

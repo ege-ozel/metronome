@@ -9,7 +9,7 @@ export function rampBpm(base: number, t: TrainerSettings, barsSinceAnchor: numbe
 
 /** True for the last `muteBars` bars of every play + mute cycle. */
 export function isSilentBar(t: TrainerSettings, barIndex: number): boolean {
-  return t.silentOn && barIndex % (t.playBars + t.muteBars) >= t.playBars;
+  return t.silentOn && barIndex >= 0 && barIndex % (t.playBars + t.muteBars) >= t.playBars;
 }
 
 /** Short text for the active modes, e.g. `80→120 · +2/4 · 3+1`; empty when both are off. */

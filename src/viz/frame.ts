@@ -1,4 +1,5 @@
 import { beatPhase } from '../engine/beatTimeline';
+import { subOffset } from '../engine/timing';
 import type { BeatEvent } from '../engine/scheduler';
 import { type BeatLevel, isSubOn } from '../state/settings';
 import { GLOW_SECONDS, glowIntensity, MUTE_GLOW_SCALE } from './geometry';
@@ -36,6 +37,7 @@ export interface FrameInput {
   /** Effective clicks per beat (1 when off, and always 1 in compound meters). */
   subdivision: number;
   subOff: readonly boolean[];
+  swing?: number;
 }
 
 export function computeFrame(input: FrameInput): VizFrame {
@@ -65,12 +67,14 @@ export function computeFrame(input: FrameInput): VizFrame {
   let subGlow = 0;
   if (subdivision > 1 && beat.duration > 0 && since >= 0) {
     const pulse = beat.duration / subdivision;
-    // The epsilon keeps an exact k/sub boundary from flooring to k−1 on float rounding.
-    const k = Math.min(subdivision - 1, Math.floor(since / pulse + 1e-9));
+    const at = (n: number) => beat.duration * subOffset(n, subdivision, input.swing);
+    // The epsilon keeps an exact boundary from counting as the previous click on float rounding.
+    let k = 0;
+    while (k + 1 < subdivision && since + 1e-9 >= at(k + 1)) k++;
     if (k >= 1) {
       activeSub = k;
       subGlow = isSubOn(input.subOff, subdivision, beat.beatInBar, k)
-        ? glowIntensity(Math.max(0, since - k * pulse), Math.min(GLOW_SECONDS, pulse * 0.9))
+        ? glowIntensity(Math.max(0, since - at(k)), Math.min(GLOW_SECONDS, pulse * 0.9))
         : 0;
     }
   }

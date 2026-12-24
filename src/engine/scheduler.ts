@@ -1,5 +1,5 @@
 import { type BeatLevel, isSubOn, type Subdivision } from '../state/settings';
-import { secondsPerBeat } from './timing';
+import { secondsPerBeat, subOffset } from './timing';
 
 export interface BeatEvent {
   /** AudioContext time at which the click starts. */
@@ -9,7 +9,7 @@ export interface BeatEvent {
   /** 0-based position in the bar. */
   beatInBar: number;
   beatsPerBar: number;
-  /** 0-based count of bars since start. */
+  /** 0-based count of bars since start; negative during the count-in. */
   barIndex: number;
   level: BeatLevel;
   /** No sound in this bar (silent bars trainer). */
@@ -28,6 +28,8 @@ export interface Pattern {
   /** Subdivision clicks switched off (see Settings.subOff); missing = on. */
   subOff?: readonly boolean[];
   silent?: boolean;
+  /** 50..75 %; missing = straight. */
+  swing?: number;
 }
 
 export interface SchedulerOptions {
@@ -77,11 +79,11 @@ export class Scheduler {
     return this.running;
   }
 
-  start(now: number): void {
+  start(now: number, countInBars = 0): void {
     this.running = true;
     this.nextTime = now + this.startDelay;
     this.beatInBar = 0;
-    this.barIndex = 0;
+    this.barIndex = 0 - countInBars;
     this.stats = freshStats();
     this.tick(now);
   }
@@ -122,7 +124,8 @@ export class Scheduler {
       const subdivision = Math.max(1, pattern.subdivision);
       for (let k = 1; k < subdivision && !beat.silent; k++) {
         if (!isSubOn(pattern.subOff ?? [], subdivision, this.beatInBar, k)) continue;
-        this.opts.onSubdivision?.(this.nextTime + (duration * k) / subdivision);
+        const offset = subOffset(k, subdivision, pattern.swing);
+        this.opts.onSubdivision?.(this.nextTime + duration * offset);
       }
       this.nextTime += duration;
       this.beatInBar++;
