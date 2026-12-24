@@ -1,6 +1,6 @@
 import type { AudioEngine } from '../engine/audioEngine';
 import { format, t } from '../i18n/i18n';
-import type { Lane } from '../state/drums';
+import { LANES, type Lane } from '../state/drums';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
 import type { Point } from '../viz/drumGeometry';
@@ -75,6 +75,7 @@ export function mountDrumStage({
       beatsPerBar: s.beatsPerBar,
       position,
       style,
+      names: Object.fromEntries(LANES.map((l) => [l, editor.laneName(l)])) as Record<Lane, string>,
       focus: focus && { ...focus, label: editor.laneName(focus.lane) },
       reducedMotion: reducedMotion.matches,
       light: s.theme === 'light',

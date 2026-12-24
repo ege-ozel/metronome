@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeAt, edgeGlow, figureAt, hitSteps } from '../../src/viz/drumGeometry';
+import { edgeAt, edgeGlow, figureAt, hitSteps, slotAt } from '../../src/viz/drumGeometry';
 
 describe('hitSteps', () => {
   it('lists the steps of one bar, relative to its start', () => {
@@ -75,5 +75,15 @@ describe('figureAt', () => {
 
   it('answers nothing away from every figure', () => {
     expect(figureAt(figures, [5, 5], 14, null)).toBeNull();
+  });
+});
+
+describe('slotAt', () => {
+  it('finds which of the equal slots holds a value', () => {
+    expect([slotAt(10, 10, 5, 3), slotAt(19, 10, 5, 3), slotAt(24.9, 10, 5, 3)]).toEqual([0, 1, 2]);
+  });
+
+  it('answers nothing before the first slot or after the last', () => {
+    expect([slotAt(9, 10, 5, 3), slotAt(25, 10, 5, 3)]).toEqual([null, null]);
   });
 });

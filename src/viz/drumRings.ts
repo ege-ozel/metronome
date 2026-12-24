@@ -1,7 +1,7 @@
 import type { DrumSection, Lane } from '../state/drums';
-import { edgeAt, edgeGlow, figureAt, hitSteps, type Point } from './drumGeometry';
+import { edgeAt, edgeGlow, figureAt, hitSteps, type Point, slotAt } from './drumGeometry';
 
-export const RING_STYLES = ['triangle', 'edge', 'spoke'] as const;
+export const RING_STYLES = ['triangle', 'edge', 'spoke', 'clock', 'slices', 'rows'] as const;
 export type RingStyle = (typeof RING_STYLES)[number];
 
 export interface RingFrame {
@@ -16,6 +16,8 @@ export interface RingFrame {
   /** Position within the bar in steps, fraction included; null when nothing is playing. */
   position: number | null;
   style: RingStyle;
+  /** What each drum is called, for the rows' labels. */
+  names: Record<Lane, string>;
   /** The drum being pointed at, named where the finger is; the others fade. */
   focus: { lane: Lane; label: string; at: Point } | null;
   reducedMotion: boolean;
@@ -42,6 +44,8 @@ const LIGHT: Record<Lane, string> = {
   hat: '#12805c',
   openHat: '#3d6b5c',
 };
+/** Rows from top to bottom, as in the editor. */
+const ROW_ORDER: readonly Lane[] = ['openHat', 'hat', 'clap', 'tom', 'snare', 'kick'];
 const DRAW_ORDER: readonly Lane[] = ['hat', 'openHat', 'clap', 'tom', 'snare', 'kick'];
 
 const rgba = (hex: string, alpha: number): string =>
@@ -75,15 +79,143 @@ function layout(
   return { cx, cy, outer, inner, radius, at, lanes };
 }
 
+/** Where the straight rows sit: clear of the corner buttons, names to the left. */
+function rowsLayout({ width, height }: { width: number; height: number }) {
+  const unit = (Math.min(width, height) / 2 - 8) / 160;
+  const top = 40;
+  const left = 8 + 62 * unit;
+  return {
+    unit,
+    top,
+    left,
+    right: width - 8,
+    rowHeight: (height - 2 * top) / ROW_ORDER.length,
+  };
+}
+
+/** The six bands of the sliced circle, kick innermost. */
+function bands({ outer, inner }: { outer: number; inner: number }) {
+  return { start: inner * 0.7, size: (outer - inner * 0.7) / DRAW_ORDER.length };
+}
+
+const BAND: Record<Lane, number> = { kick: 0, snare: 1, tom: 2, clap: 3, hat: 4, openHat: 5 };
+
 /** The drum under a point of the stage, or null. */
 export function laneAt(
   size: { width: number; height: number },
   frame: Pick<RingFrame, 'section' | 'bar' | 'stepsPerBar' | 'style'>,
   point: Point,
 ): Lane | null {
-  const { cx, cy, lanes } = layout(size, frame);
+  const placed = layout(size, frame);
+  const { cx, cy, lanes } = placed;
   const sounding = lanes.filter((l) => l.hits.length > 0);
-  return figureAt(sounding, point, 16, frame.style === 'spoke' ? [cx, cy] : null);
+  if (frame.style === 'rows') {
+    const { top, rowHeight } = rowsLayout(size);
+    const row = slotAt(point[1], top, rowHeight, ROW_ORDER.length);
+    return row === null ? null : (ROW_ORDER[row] as Lane);
+  }
+  if (frame.style === 'slices') {
+    const { start, size: width } = bands(placed);
+    const band = slotAt(Math.hypot(point[0] - cx, point[1] - cy), start, width, DRAW_ORDER.length);
+    return sounding.find((l) => BAND[l.lane] === band)?.lane ?? null;
+  }
+  // The clock has dots only, so each one is a figure of its own.
+  const figures =
+    frame.style === 'clock'
+      ? sounding.flatMap(({ lane, points }) => points.map((p) => ({ lane, points: [p] })))
+      : sounding;
+  return figureAt(figures, point, 16, frame.style === 'spoke' ? [cx, cy] : null);
+}
+
+function drawName(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  unit: number,
+  color: string,
+  { label, at }: { label: string; at: Point },
+): void {
+  ctx.textAlign = 'center';
+  ctx.font = `600 ${Math.round(14 * unit)}px Inter, system-ui, sans-serif`;
+  const half = ctx.measureText(label).width / 2 + 4;
+  const x = Math.min(width - half, Math.max(half, at[0]));
+  const y = Math.max(16 * unit, at[1] - 26 * unit);
+  ctx.fillStyle = color;
+  ctx.fillText(label, x, y);
+  ctx.fillText(label, x, y); // twice, for a denser halo over the lines
+}
+
+/** One row per drum and a line running left to right. */
+function drawRows(
+  ctx: CanvasRenderingContext2D,
+  size: { width: number; height: number },
+  frame: RingFrame,
+): void {
+  const { unit, top, left, right, rowHeight } = rowsLayout(size);
+  const colors = frame.light ? LIGHT : DARK;
+  const { stepsPerBar: steps, position, focus } = frame;
+  const cell = (right - left) / steps;
+  const playing = position === null ? null : Math.floor(position);
+  const bottom = top + ROW_ORDER.length * rowHeight;
+  ctx.clearRect(0, 0, size.width, size.height);
+
+  for (const [row, lane] of ROW_ORDER.entries()) {
+    const color = colors[lane];
+    const y = top + row * rowHeight;
+    const hits = hitSteps(frame.section.lanes[lane], frame.bar * steps, steps);
+    ctx.globalAlpha = focus && focus.lane !== lane ? 0.3 : 1;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = hits.length > 0 ? color : frame.muted;
+    ctx.font = `${Math.round(11 * unit)}px Inter, system-ui, sans-serif`;
+    ctx.fillText(frame.names[lane], 4, y + rowHeight / 2 + 4 * unit, left - 10);
+    for (let step = 0; step < steps; step++) {
+      const hit = hits.find((h) => h.step === step);
+      const lit = hit !== undefined && step === playing;
+      const strength = hit ? (hit.value === 2 ? 1 : hit.value === 3 ? 0.4 : 0.75) : 0.08;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = lit ? 14 * unit : 0;
+      ctx.fillStyle = lit && !frame.light ? '#fff' : rgba(color, strength);
+      ctx.fillRect(left + step * cell + 1, y + 3, cell - 2, rowHeight - 6);
+    }
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+
+  // Where each beat starts, and the line being played.
+  ctx.lineWidth = 1;
+  for (let beat = 1; beat < frame.beatsPerBar; beat++) {
+    const x = left + (beat / frame.beatsPerBar) * (right - left);
+    ctx.strokeStyle = rgba(colors.hat, 0.4);
+    trace(
+      ctx,
+      [
+        [x, top],
+        [x, bottom],
+      ],
+      false,
+    );
+    ctx.stroke();
+  }
+  if (position !== null) {
+    const x = left + (position / steps) * (right - left);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = frame.ink;
+    trace(
+      ctx,
+      [
+        [x, top - 4],
+        [x, bottom + 4],
+      ],
+      false,
+    );
+    ctx.stroke();
+  }
+
+  // The section's name fits between the two upper buttons.
+  ctx.textAlign = 'center';
+  ctx.fillStyle = frame.ink;
+  ctx.font = `600 ${Math.round(14 * unit)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(frame.title, size.width / 2, 18, size.width * 0.45);
+  if (focus) drawName(ctx, size.width, unit, colors[focus.lane], focus);
 }
 
 export function drawDrumRings(
@@ -91,7 +223,12 @@ export function drawDrumRings(
   { width, height }: { width: number; height: number },
   frame: RingFrame,
 ): void {
-  const { cx, cy, outer, inner, radius, at, lanes } = layout({ width, height }, frame);
+  if (frame.style === 'rows') {
+    drawRows(ctx, { width, height }, frame);
+    return;
+  }
+  const placed = layout({ width, height }, frame);
+  const { cx, cy, outer, inner, radius, at, lanes } = placed;
   const unit = outer / 160;
   const colors = frame.light ? LIGHT : DARK;
   const { stepsPerBar: steps, position, focus } = frame;
@@ -103,7 +240,9 @@ export function drawDrumRings(
   // One circle through the outermost figure, and a line where each beat starts; the first is at
   // the top and brighter.
   const sounding = lanes.filter((l) => l.hits.length > 0);
-  const rim = sounding.length > 0 ? Math.max(...sounding.map((l) => radius(l.lane))) : outer;
+  const sliced = frame.style === 'slices';
+  const rim =
+    sounding.length > 0 && !sliced ? Math.max(...sounding.map((l) => radius(l.lane))) : outer;
   ctx.lineWidth = 1;
   ctx.strokeStyle = rgba(colors.hat, 0.35);
   ctx.beginPath();
@@ -123,7 +262,35 @@ export function drawDrumRings(
     ctx.stroke();
   }
 
-  for (const { lane, hits, points } of lanes) {
+  // Sliced circle: a band per drum, a slice per step; a hit fills its slice.
+  if (sliced) {
+    const { start, size } = bands(placed);
+    const turn = (Math.PI * 2) / steps;
+    const gap = turn * 0.08;
+    for (const { lane, hits } of lanes) {
+      const color = colors[lane];
+      const from = start + BAND[lane] * size + 1;
+      const to = from + size - 2;
+      ctx.globalAlpha = focus && focus.lane !== lane ? 0.2 : 1;
+      for (let step = 0; step < steps; step++) {
+        const hit = hits.find((h) => h.step === step);
+        const lit = hit !== undefined && step === playing;
+        const strength = hit ? (hit.value === 2 ? 1 : hit.value === 3 ? 0.4 : 0.72) : 0.07;
+        const a = step * turn - Math.PI / 2 - turn / 2 + gap / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, to, a, a + turn - gap);
+        ctx.arc(cx, cy, from, a + turn - gap, a, true);
+        ctx.closePath();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = lit ? 15 * unit : 0;
+        ctx.fillStyle = lit && !frame.light ? '#fff' : rgba(color, strength);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  for (const { lane, hits, points } of sliced ? [] : lanes) {
     if (hits.length === 0) continue;
     const color = colors[lane];
     ctx.globalAlpha = focus && focus.lane !== lane ? 0.18 : 1;
@@ -137,7 +304,9 @@ export function drawDrumRings(
     }
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = rgba(color, 0.45);
-    if (frame.style === 'spoke') {
+    if (frame.style === 'clock') {
+      // Dots only: the hand does the connecting.
+    } else if (frame.style === 'spoke') {
       for (const point of points) {
         trace(ctx, [[cx, cy], point], false);
         ctx.stroke();
@@ -148,7 +317,8 @@ export function drawDrumRings(
     }
     ctx.setLineDash([]);
 
-    const edge = position === null ? null : edgeAt(hits, position, steps);
+    const edge =
+      position === null || frame.style === 'clock' ? null : edgeAt(hits, position, steps);
     if (edge && frame.style === 'spoke' && !frame.reducedMotion) {
       const glow = edgeGlow(edge.since, edge.from.value);
       ctx.shadowColor = color;
@@ -199,6 +369,27 @@ export function drawDrumRings(
   }
 
   ctx.globalAlpha = 1;
+
+  // The clock's hand: one turn a bar. With reduced motion it moves step by step.
+  if (frame.style === 'clock' && position !== null) {
+    const shown = frame.reducedMotion ? Math.floor(position) : position;
+    const angle = (shown / steps) * Math.PI * 2 - Math.PI / 2;
+    ctx.shadowColor = frame.ink;
+    ctx.shadowBlur = 8 * unit;
+    ctx.lineWidth = 2 * unit;
+    ctx.strokeStyle = frame.ink;
+    trace(
+      ctx,
+      [
+        [cx, cy],
+        [cx + rim * Math.cos(angle), cy + rim * Math.sin(angle)],
+      ],
+      false,
+    );
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
   // Centre: section name and what is worth knowing about it; a halo keeps it readable.
   ctx.textAlign = 'center';
   ctx.shadowColor = frame.light ? '#fff' : '#000';
@@ -213,15 +404,6 @@ export function drawDrumRings(
     ctx.fillText(line, cx, cy + (13 + i * 15) * unit, maxWidth);
   }
 
-  // The pointed drum's name, just above the finger and kept on the stage.
-  if (focus) {
-    ctx.font = `600 ${Math.round(14 * unit)}px Inter, system-ui, sans-serif`;
-    const half = ctx.measureText(focus.label).width / 2 + 4;
-    const x = Math.min(width - half, Math.max(half, focus.at[0]));
-    const y = Math.max(16 * unit, focus.at[1] - 26 * unit);
-    ctx.fillStyle = colors[focus.lane];
-    ctx.fillText(focus.label, x, y);
-    ctx.fillText(focus.label, x, y); // twice, for a denser halo over the lines
-  }
+  if (focus) drawName(ctx, width, unit, colors[focus.lane], focus);
   ctx.shadowBlur = 0;
 }

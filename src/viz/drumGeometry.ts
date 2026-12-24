@@ -76,3 +76,9 @@ export function figureAt<L>(
     ),
   );
 }
+
+/** Which of `count` slots of `size`, the first starting at `start`, holds `value`. */
+export function slotAt(value: number, start: number, size: number, count: number): number | null {
+  const slot = Math.floor((value - start) / size);
+  return slot >= 0 && slot < count ? slot : null;
+}
