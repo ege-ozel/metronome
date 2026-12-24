@@ -47,6 +47,8 @@ export function mountSongs({
   const openButton = byId<HTMLButtonElement>('songsBtn');
   const prevButton = byId<HTMLButtonElement>('songPrevBtn');
   const nextButton = byId<HTMLButtonElement>('songNextBtn');
+  // Read once: the source button swaps its icon while it asks for confirmation.
+  const trashIcon = byId('practiceDeleteBtn').innerHTML;
   closeOnBackdropClick(dialog);
   closeOnBackdropClick(importDialog);
 
@@ -133,7 +135,7 @@ export function mountSongs({
     remove.className = 'practice-icon-btn is-small';
     remove.title = t('songs.delete');
     remove.setAttribute('aria-label', t('songs.delete'));
-    remove.innerHTML = byId('practiceDeleteBtn').innerHTML;
+    remove.innerHTML = trashIcon;
     mountDeleteConfirm(remove, () =>
       commit({
         songs: book.songs.filter((s) => s.id !== song.id),

@@ -105,3 +105,9 @@ Testers Community ("The Pack" app, user has 140 moons, 100 to enter):
 - Agreed order after it: setlist, share by link, practice log; then a drum writing screen; then
   microphone timing.
 
+## Round 2: songs, share links, practice log (2026-12-24)
+
+- On branch `feature/songs-share-log` (not merged): one song list (add, update, delete, reorder,
+  previous/next), links with the songs after `#s=` (never sent to a server, offered before being
+  added), and a local practice log (sessions under 30 s ignored). Waits for the owner to try it.
+- Not done: several setlists, short links, the Windows app catching links.

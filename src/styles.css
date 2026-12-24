@@ -3314,19 +3314,20 @@ html.depth-25d .knob {
   opacity: 0;
 }
 
-/* Song list: the loaded song sits opposite the bar counter on the panel's top edge. */
+/* Song list: the loaded song sits on its own line above the panel, clear of the training
+ * summary and bar counter however long they get. */
 .song-wrap {
   position: absolute;
-  top: -18px;
+  top: -62px;
   left: 10px;
-  max-width: 46%;
+  max-width: 38%;
   display: flex;
   align-items: center;
   gap: 4px;
   z-index: 1;
 }
 :root[data-theme="light"] .song-wrap {
-  top: 10px;
+  top: -34px;
 }
 .song-name {
   min-width: 0;
@@ -3339,6 +3340,10 @@ html.depth-25d .knob {
 .song-add {
   display: flex;
   gap: 8px;
+}
+.share-out {
+  width: 100%;
+  margin-top: 8px;
 }
 .song-add input,
 .share-out {
@@ -3405,4 +3410,10 @@ html.depth-25d .knob {
 .log-list.is-songs {
   opacity: 0.75;
   font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .song-wrap {
+    max-width: 90%;
+  }
 }
