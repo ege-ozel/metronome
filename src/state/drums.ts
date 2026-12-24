@@ -1,0 +1,96 @@
+/** Drum lanes, in the order they are stored. */
+export const LANES = ['kick', 'snare', 'hat', 'openHat', 'tom', 'clap'] as const;
+export type Lane = (typeof LANES)[number];
+
+export const MAX_SECTIONS = 32;
+export const MAX_REPEAT = 64;
+export const MAX_SECTION_NAME = 24;
+/** Two bars of 16/2, the longest a lane can be. */
+const MAX_STEPS = 256;
+
+/** One character per sixteenth: 0 off, 1 normal, 2 accent, 3 ghost. Trailing zeros are left out,
+ *  which keeps shared links short; reading past the end gives "off". */
+export interface DrumSection {
+  name: string;
+  bars: 1 | 2;
+  repeat: number;
+  lanes: Record<Lane, string>;
+}
+
+export interface Drums {
+  sections: DrumSection[];
+}
+
+export function stepsPerBar(beatsPerBar: number, beatUnit: number): number {
+  return (beatsPerBar * 16) / beatUnit;
+}
+
+export function emptySection(name: string): DrumSection {
+  return {
+    name,
+    bars: 1,
+    repeat: 1,
+    lanes: { kick: '', snare: '', hat: '', openHat: '', tom: '', clap: '' },
+  };
+}
+
+export function stepValue(lane: string, step: number): number {
+  return Number(lane[step] ?? 0);
+}
+
+const trimZeros = (lane: string): string => lane.replace(/0+$/, '');
+
+export function cycleStep(lane: string, step: number): string {
+  const cells = lane.padEnd(step + 1, '0').split('');
+  cells[step] = String((stepValue(lane, step) + 1) % 4);
+  return trimZeros(cells.join(''));
+}
+
+/** Which section, which of its repeats and which of its bars bar `bar` of the song is. Null before
+ *  the start and, when not repeating, after the end. */
+export function barPosition(
+  drums: Drums,
+  bar: number,
+  { repeat, loop }: { repeat: boolean; loop?: number | undefined },
+): { section: number; pass: number; bar: number } | null {
+  if (bar < 0) return null;
+  const looped = loop === undefined ? undefined : drums.sections[loop];
+  if (loop !== undefined && looped) {
+    return { section: loop, pass: Math.floor(bar / looped.bars) % looped.repeat, bar: bar % looped.bars };
+  }
+  const total = drums.sections.reduce((sum, s) => sum + s.bars * s.repeat, 0);
+  if (total === 0 || (bar >= total && !repeat)) return null;
+  let left = bar % total;
+  for (const [section, s] of drums.sections.entries()) {
+    const length = s.bars * s.repeat;
+    if (left < length) return { section, pass: Math.floor(left / s.bars), bar: left % s.bars };
+    left -= length;
+  }
+  return null;
+}
+
+/** Drums from storage or a link, with every value checked; undefined when there are none. */
+export function sanitizeDrums(raw: unknown): Drums | undefined {
+  const list = (raw as { sections?: unknown } | null | undefined)?.sections;
+  if (!Array.isArray(list)) return undefined;
+  const sections = list
+    .filter((s): s is Record<string, unknown> => typeof s === 'object' && s !== null)
+    .slice(0, MAX_SECTIONS)
+    .map((s) => {
+      const section = emptySection(
+        typeof s.name === 'string' ? s.name.slice(0, MAX_SECTION_NAME) : '',
+      );
+      section.bars = s.bars === 2 ? 2 : 1;
+      const repeat = Math.round(Number(s.repeat));
+      section.repeat = Number.isFinite(repeat) ? Math.min(MAX_REPEAT, Math.max(1, repeat)) : 1;
+      const lanes = (s.lanes ?? {}) as Record<string, unknown>;
+      for (const lane of LANES) {
+        const value = lanes[lane];
+        if (typeof value === 'string' && value.length <= MAX_STEPS && /^[0-3]*$/.test(value)) {
+          section.lanes[lane] = trimZeros(value);
+        }
+      }
+      return section;
+    });
+  return sections.length ? { sections } : undefined;
+}

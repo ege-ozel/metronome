@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import {
+  barPosition,
+  cycleStep,
+  type Drums,
+  emptySection,
+  sanitizeDrums,
+  stepsPerBar,
+  stepValue,
+} from '../../src/state/drums';
+import { defaultSettings } from '../../src/state/settings';
+import { decodeShare, encodeShare } from '../../src/state/shareLink';
+import { captureSong, loadBook, songPatch } from '../../src/state/songs';
+
+const song = (name: string, bars: 1 | 2, repeat: number) => ({
+  ...emptySection(name),
+  bars,
+  repeat,
+});
+const drums: Drums = { sections: [song('a', 1, 2), song('b', 2, 1)] };
+
+describe('drum data', () => {
+  it('counts sixteenths per bar from the signature', () => {
+    expect([stepsPerBar(4, 4), stepsPerBar(6, 8), stepsPerBar(7, 8), stepsPerBar(5, 16)]).toEqual([
+      16, 12, 14, 5,
+    ]);
+  });
+
+  it('cycles a step off, normal, accent, ghost and back, keeping the string short', () => {
+    let lane = '';
+    const seen: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      lane = cycleStep(lane, 4);
+      seen.push(stepValue(lane, 4));
+    }
+    expect(seen).toEqual([1, 2, 3, 0]);
+    expect(lane).toBe('');
+    expect(cycleStep('', 2)).toBe('001');
+  });
+
+  it('finds the section and bar, once, repeating or looping one section', () => {
+    const at = (bar: number, repeat = false, loop?: number) =>
+      barPosition(drums, bar, { repeat, loop });
+    expect(at(0)).toEqual({ section: 0, pass: 0, bar: 0 });
+    expect(at(1)).toEqual({ section: 0, pass: 1, bar: 0 });
+    expect(at(3)).toEqual({ section: 1, pass: 0, bar: 1 });
+    expect(at(4)).toBeNull();
+    expect(at(5, true)).toEqual({ section: 0, pass: 1, bar: 0 });
+    expect(at(5, false, 1)).toEqual({ section: 1, pass: 0, bar: 1 });
+    expect(at(-1)).toBeNull();
+  });
+
+  it('drops bad data and clamps the rest', () => {
+    expect(sanitizeDrums(undefined)).toBeUndefined();
+    expect(sanitizeDrums({ sections: [] })).toBeUndefined();
+    const out = sanitizeDrums({
+      sections: [
+        { name: 'x'.repeat(99), bars: 9, repeat: 999, lanes: { kick: '1x', snare: '0100' } },
+        null,
+        ...Array.from({ length: 40 }, () => ({})),
+      ],
+    });
+    expect(out?.sections.length).toBe(32);
+    expect(out?.sections[0]).toMatchObject({ bars: 1, repeat: 64 });
+    expect(out?.sections[0]?.name.length).toBe(24);
+    expect(out?.sections[0]?.lanes).toMatchObject({ kick: '', snare: '01' });
+  });
+});
+
+describe('songs with drums', () => {
+  const kick = { sections: [{ ...emptySection('Verse'), lanes: { ...emptySection('').lanes, kick: '1' } }] };
+  const saved = { ...captureSong(defaultSettings(), 'Song', 'a'), drums: kick };
+
+  it('survives storage and a share link, and never reaches the settings', () => {
+    const stored = loadBook({ getItem: () => JSON.stringify({ songs: [saved] }) });
+    expect(stored.songs[0]?.drums).toEqual(kick);
+    expect(decodeShare(`#s=${encodeShare([saved])}`)?.[0]?.drums).toEqual(kick);
+    expect('drums' in songPatch(saved, defaultSettings())).toBe(false);
+  });
+});

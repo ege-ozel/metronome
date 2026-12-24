@@ -1,3 +1,4 @@
+import { type Drums, sanitizeDrums } from './drums';
 import { type Settings, sanitizeSettings } from './settings';
 
 export const SONGS_KEY = 'metronome.songs.v1';
@@ -21,6 +22,7 @@ type SongSettings = Pick<
 export interface Song extends SongSettings {
   id: string;
   name: string;
+  drums?: Drums;
   polyrhythm: Pick<Settings['polyrhythm'], 'enabled' | 'a' | 'b' | 'levelsA' | 'levelsB'>;
 }
 
@@ -48,7 +50,7 @@ export function captureSong(s: Settings, name: string, id: string): Song {
 }
 
 export function songPatch(song: Song, current: Settings): Partial<Settings> {
-  const { id: _id, name: _name, polyrhythm, ...rest } = song;
+  const { id: _id, name: _name, drums: _drums, polyrhythm, ...rest } = song;
   return { ...rest, polyrhythm: { ...current.polyrhythm, ...polyrhythm } };
 }
 
@@ -57,7 +59,9 @@ export function sanitizeSong(raw: unknown, id: string): Song | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { name } = raw as { name?: unknown };
   if (typeof name !== 'string' || !name.trim()) return null;
-  return captureSong(sanitizeSettings(raw), name, id);
+  const song = captureSong(sanitizeSettings(raw), name, id);
+  const drums = sanitizeDrums((raw as { drums?: unknown }).drums);
+  return drums ? { ...song, drums } : song;
 }
 
 export function moveSong(songs: readonly Song[], id: string, delta: -1 | 1): Song[] {

@@ -1,13 +1,17 @@
 import type { PcmData } from '../sounds/pcm';
+import type { Lane } from '../state/drums';
 import type { BeatLevel } from '../state/settings';
 import { BeatTimeline } from './beatTimeline';
 import { computeHeardTime } from './clock';
+import type { DrumHit } from './drumPlayer';
 import { type PolyBeatEvent, type PolyPattern, PolyScheduler } from './polyScheduler';
 import { type BeatEvent, type Pattern, Scheduler, type SchedulerStats } from './scheduler';
 import { makeSoftClipCurve, SOFT_CLIP_CURVE_SIZE, SOFT_CLIP_DOMAIN } from './softClip';
 
 export type SoundSlot = 'accent' | 'normal';
 export type PolySoundSlot = 'polyA' | 'polyB';
+
+const DRUM_GAIN: Record<number, number> = { 1: 0.8, 2: 1.25, 3: 0.3 };
 
 export interface AudioEngineOptions {
   getPattern: (barIndex: number) => Pattern;
@@ -16,6 +20,8 @@ export interface AudioEngineOptions {
   onRunStart?: () => void;
   /** Bars to count in before bar 0, asked when playing starts. */
   getCountInBars?: () => number;
+  /** Drum hits that fall inside a beat that was just scheduled. */
+  getDrumHits?: (beat: BeatEvent) => readonly DrumHit[];
   onRunStop?: () => void;
 }
 
@@ -91,6 +97,10 @@ export class AudioEngine {
     polyA: null,
     polyB: null,
   };
+  private readonly drumBuffers: Partial<Record<Lane, AudioBuffer>> = {};
+  /** The ringing open hat, which the next hat stops. */
+  private openHat: AudioBufferSourceNode | undefined;
+  private readonly getDrumHits: AudioEngineOptions['getDrumHits'];
   private readonly active = new Set<AudioBufferSourceNode>();
   private readonly silentUnlock: HTMLAudioElement;
   /** The last volume `setVolume` was given, so `recoverContext()`'s fresh master gain starts at
@@ -109,9 +119,13 @@ export class AudioEngine {
     this.onRunStart = opts.onRunStart;
     this.onRunStop = opts.onRunStop;
     this.getCountInBars = opts.getCountInBars;
+    this.getDrumHits = opts.getDrumHits;
     this.scheduler = new Scheduler({
       getPattern: opts.getPattern,
-      onBeat: (b) => this.playBeat(b),
+      onBeat: (b) => {
+        this.playBeat(b);
+        for (const hit of this.getDrumHits?.(b) ?? []) this.playDrum(hit);
+      },
       onSubdivision: (time) => this.playSubdivision(time),
     });
     this.polyScheduler = new PolyScheduler({
@@ -287,6 +301,7 @@ export class AudioEngine {
       }
     }
     this.active.clear();
+    this.openHat = undefined;
   }
 
   setVolume(volume: number): void {
@@ -312,6 +327,10 @@ export class AudioEngine {
 
   setPolySound(slot: PolySoundSlot, pcm: PcmData): void {
     this.polyBuffers[slot] = this.toBuffer(pcm);
+  }
+
+  async loadDrum(lane: Lane, bytes: ArrayBuffer): Promise<void> {
+    this.drumBuffers[lane] = await this.ctx.decodeAudioData(bytes);
   }
 
   /** Note: decodeAudioData detaches `bytes`; pass a copy if you still need them. */
@@ -411,6 +430,29 @@ export class AudioEngine {
     };
     this.active.add(source);
     source.start(beat.time);
+  }
+
+  private playDrum({ lane, time, value }: DrumHit): void {
+    const buffer = this.drumBuffers[lane];
+    if (!buffer) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.value = DRUM_GAIN[value] ?? 0.8;
+    source.connect(gain);
+    gain.connect(this.master);
+    source.onended = () => {
+      this.active.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    this.active.add(source);
+    source.start(time);
+    if (lane === 'hat' || lane === 'openHat') {
+      // Scheduled on the audio clock, so the choke lands exactly on the new hit.
+      this.openHat?.stop(time);
+      this.openHat = lane === 'openHat' ? source : undefined;
+    }
   }
 
   /** Quieter click between beats, always the "normal" sound regardless of the surrounding beat's level. */
