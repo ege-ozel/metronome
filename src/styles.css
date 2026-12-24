@@ -659,20 +659,21 @@ output {
    A plain pill in front of the panel, not blended into its top border — only the digits glow,
    via text-shadow + a themed color, to read as a small digital readout without turning the whole
    button into an LCD panel. */
-/* The row above the panel: songs on the left, training and the bar counter on the right. It is in
-   normal flow and wraps, so nothing can cover anything else however long the labels get; the
-   stage above shrinks to make room. The bottom margin clears the practice timer's buttons, which
-   stick out of the panel's top edge. */
+/* The buttons above the panel: songs, training, then the loop counter with its trash at the right
+   edge. They are in normal flow, so nothing can cover anything else; the stage above shrinks to
+   make room. With nothing extra on it is one row, and the bottom margin clears the practice
+   timer's buttons, which stick out of the panel's top edge. */
 .quickbar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: 10px 8px;
   margin-bottom: 12px;
+  /* Same inset from the panel's edges as the timer's buttons, so the two sides line up. */
+  padding-inline: 10px;
 }
 .quickbar .bar-counter {
-  min-height: 34px;
+  min-height: 38px;
   padding: 6px 10px;
   font-size: 13px;
   letter-spacing: 0;
@@ -681,17 +682,35 @@ output {
 .side:has(.practice-timer-buttons:not(.is-off)) .quickbar {
   margin-bottom: 36px;
 }
-/* Holds the loop pill plus, while a loop is set, its small trash button to the pill's left. */
+/* With a loop set or training on, the counter gets its own row: level with the timer's buttons,
+   on the other side of the panel's top edge. */
+.side .quickbar:has(#barCounterDeleteBtn:not([hidden]), #trainerBtn.is-on) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* Half a 38px pill below the panel's edge, past .side's 14px gap. */
+  margin-bottom: -33px;
+}
+.quickbar:has(#barCounterDeleteBtn:not([hidden]), #trainerBtn.is-on) .bar-counter-wrap {
+  grid-column: 1 / -1;
+}
+/* The time bar runs under the first row on the left, so the rows move apart for it. */
+.side:has(.practice-timer-buttons:not(.is-off))
+.quickbar:has(#barCounterDeleteBtn:not([hidden]), #trainerBtn.is-on) {
+  row-gap: 30px;
+}
+.song-wrap {
+  justify-self: start;
+}
+/* The counter pill and, while a loop is set, its trash button to the right of it. */
 .bar-counter-wrap {
-  position: relative;
-  margin-left: auto;
-  max-width: 100%;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   z-index: 1;
+}
+.loop-pill {
+  position: relative;
+  display: flex;
 }
 .bar-counter {
   width: max-content;
@@ -729,7 +748,7 @@ output {
   display: none;
 }
 /* The repeat count, on the pill's top-right corner like the subdivision badge on the signature
-   button. The pill is the wrap's last item, so the wrap's corner is the pill's corner. */
+   button. */
 .loop-badge {
   z-index: 2;
   pointer-events: none;

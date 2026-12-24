@@ -77,9 +77,15 @@ const followRamp = (bpm: number): void => {
 
 const barCounter = byId('barCounter');
 const barCounterDeleteBtn = byId<HTMLButtonElement>('barCounterDeleteBtn');
+// The pill shows only the numbers; its accessible name still says it is a loop.
+const setBarCounter = (text: string): void => {
+  barCounter.textContent = text;
+  const loop = store.get().targetBars > 0 ? `${t('barCounter.loopTitle')}: ` : '';
+  barCounter.setAttribute('aria-label', `${loop}${text}`);
+};
 const showIdleBarCounter = (): void => {
   const s = store.get();
-  barCounter.textContent = formatIdleBarCounter(s.targetBars, s.loopCount);
+  setBarCounter(formatIdleBarCounter(s.targetBars, s.loopCount));
 };
 // The small trash beside the loop pill only exists while a loop is actually set; the repeat
 // badge on the pill's corner only while that loop repeats (2×, 4×, 8×, ∞).
@@ -291,8 +297,9 @@ const viz = new VizController(
       navigator.vibrate(level === 'accent' ? 30 : level === 'medium' ? 20 : 12);
     }
     const { targetBars, loopCount } = store.get();
-    barCounter.textContent =
-      barIndex < 0 ? t('countIn.counter') : formatBarCounter(barIndex, targetBars, loopCount);
+    setBarCounter(
+      barIndex < 0 ? t('countIn.counter') : formatBarCounter(barIndex, targetBars, loopCount),
+    );
     // Reaching the start of the bar past the target (across every loop) means the song
     // already played in full.
     if (barCounterFinished(barIndex, targetBars, loopCount)) {

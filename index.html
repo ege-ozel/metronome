@@ -332,13 +332,15 @@
             <button type="button" id="songsBtn" class="bar-counter trainer-btn song-name">Songs</button>
             <button type="button" id="songNextBtn" class="bar-counter song-step" data-i18n-aria-label="songs.next" aria-label="Next song" hidden>›</button>
           </div>
+          <button type="button" id="trainerBtn" class="bar-counter trainer-btn">Training</button>
           <div class="bar-counter-wrap">
-            <button type="button" id="trainerBtn" class="bar-counter trainer-btn">Training</button>
+            <span class="loop-pill">
+              <button type="button" id="barCounter" class="bar-counter">Bar 1</button>
+              <span id="loopBadge" class="subdivision-badge loop-badge" aria-hidden="true" hidden></span>
+            </span>
             <button type="button" id="barCounterDeleteBtn" class="practice-icon-btn is-small" data-i18n-aria-label="barCounter.deleteAriaLabel" aria-label="Turn off loop" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
-            <button type="button" id="barCounter" class="bar-counter">Loop: Bar 1</button>
-            <span id="loopBadge" class="subdivision-badge loop-badge" aria-hidden="true" hidden></span>
           </div>
         </div>
         <section class="panel controls" data-i18n-aria-label="controls.ariaLabel" aria-label="Tempo controls">
