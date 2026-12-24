@@ -1,0 +1,123 @@
+import type { AudioEngine } from '../engine/audioEngine';
+import { t } from '../i18n/i18n';
+import type { Settings } from '../state/settings';
+import type { Store } from '../state/store';
+import { drawDrumRings, type RingStyle } from '../viz/drumRings';
+import { frameDue } from '../viz/renderPolicy';
+import { byId } from './dom';
+import type { DrumEditor } from './drumEditor';
+
+const STYLE_KEY = 'metronome.drumRings';
+
+export interface DrumStage {
+  /** Draw on the next frame; keeps drawing while the drums play. */
+  invalidate(): void;
+}
+
+/** The rings on the stage and the corner buttons around them. */
+export function mountDrumStage({
+  store,
+  engine,
+  editor,
+  storage,
+}: {
+  store: Store<Settings>;
+  engine: AudioEngine;
+  editor: DrumEditor;
+  storage: Storage | undefined;
+}): DrumStage {
+  const stage = byId('stage');
+  const canvas = byId<HTMLCanvasElement>('drumViz');
+  const styleButton = byId<HTMLButtonElement>('drumStyleBtn');
+  const repeatButton = byId<HTMLButtonElement>('drumStageRepeatBtn');
+  const clickButton = byId<HTMLButtonElement>('drumStageClickBtn');
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D is not supported in this browser.');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let style: RingStyle = storage?.getItem(STYLE_KEY) === 'edge' ? 'edge' : 'triangle';
+  let frame = 0;
+  let lastFrameMs = 0;
+  let size = { width: 0, height: 0 };
+
+  const visible = (): boolean => stage.dataset.viz === 'drums';
+
+  const draw = (): void => {
+    const s = store.get();
+    const heard = engine.heardTime(s.syncOffsetMs);
+    const beat = engine.running ? engine.timeline.beatAt(heard) : null;
+    const shown = editor.view(beat?.barIndex ?? 0);
+    if (!shown || size.width === 0) return;
+    const perBeat = Math.max(1, 16 / s.beatUnit);
+    // Past the end of the song, or in the count-in, the figures stay unlit.
+    const position =
+      beat && shown.playing
+        ? (beat.beatInBar + Math.min(0.999, Math.max(0, (heard - beat.time) / beat.duration))) *
+          perBeat
+        : null;
+    const css = getComputedStyle(canvas);
+    drawDrumRings(context, size, {
+      ...shown,
+      position,
+      style,
+      reducedMotion: reducedMotion.matches,
+      light: s.theme === 'light',
+      ink: css.color,
+      muted: css.getPropertyValue('--muted').trim() || css.color,
+    });
+  };
+
+  const onFrame = (now: number): void => {
+    frame = 0;
+    if (!visible()) return;
+    if (!engine.running || frameDue(now, lastFrameMs)) {
+      lastFrameMs = now;
+      draw();
+    }
+    if (engine.running && !document.hidden) invalidate();
+  };
+
+  function invalidate(): void {
+    if (frame === 0) frame = requestAnimationFrame(onFrame);
+  }
+
+  const renderButtons = (): void => {
+    const key = style === 'edge' ? 'drums.style.edge' : 'drums.style.triangle';
+    styleButton.dataset.i18n = key; // so a language change translates it too
+    styleButton.textContent = t(key);
+    repeatButton.setAttribute('aria-pressed', String(editor.repeatSongOn()));
+    clickButton.setAttribute('aria-pressed', String(editor.clickOn()));
+  };
+
+  new ResizeObserver(() => {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    size = { width: rect.width, height: rect.height };
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }).observe(canvas);
+
+  styleButton.addEventListener('click', () => {
+    style = style === 'edge' ? 'triangle' : 'edge';
+    storage?.setItem(STYLE_KEY, style);
+    renderButtons();
+    invalidate();
+  });
+  repeatButton.addEventListener('click', () => editor.toggleRepeatSong());
+  clickButton.addEventListener('click', () => editor.toggleClick());
+  byId('drumStageEditBtn').addEventListener('click', () => editor.edit());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) invalidate();
+  });
+  reducedMotion.addEventListener('change', invalidate);
+  store.subscribe(invalidate);
+  editor.onChange(() => {
+    renderButtons();
+    invalidate();
+  });
+  renderButtons();
+
+  return { invalidate };
+}

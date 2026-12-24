@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { edgeAt, edgeGlow, hitSteps } from '../../src/viz/drumGeometry';
+
+describe('hitSteps', () => {
+  it('lists the steps of one bar, relative to its start', () => {
+    expect(hitSteps('1020', 0, 4)).toEqual([
+      { step: 0, value: 1 },
+      { step: 2, value: 2 },
+    ]);
+    expect(hitSteps('10000300', 4, 4)).toEqual([{ step: 1, value: 3 }]);
+  });
+});
+
+describe('edgeAt', () => {
+  const hits = [
+    { step: 4, value: 1 },
+    { step: 12, value: 2 },
+  ];
+
+  it('runs from the last hit to the next one', () => {
+    expect(edgeAt(hits, 6, 16)).toEqual({ from: hits[0], to: hits[1], since: 2 });
+  });
+
+  it('wraps around the bar', () => {
+    expect(edgeAt(hits, 2, 16)).toEqual({ from: hits[1], to: hits[0], since: 6 });
+    expect(edgeAt(hits, 13, 16)).toEqual({ from: hits[1], to: hits[0], since: 1 });
+  });
+
+  it('is null without hits', () => {
+    expect(edgeAt([], 3, 16)).toBeNull();
+  });
+});
+
+describe('edgeGlow', () => {
+  it('is full on the hit and fades to a floor', () => {
+    expect(edgeGlow(0, 1)).toBe(1);
+    expect(edgeGlow(2, 1)).toBeCloseTo(0.5);
+    expect(edgeGlow(10, 1)).toBe(0.25);
+  });
+
+  it('is weaker for a ghost note', () => {
+    expect(edgeGlow(0, 3)).toBe(0.5);
+  });
+});

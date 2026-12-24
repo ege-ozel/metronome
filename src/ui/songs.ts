@@ -23,6 +23,14 @@ const WEB_APP_URL = 'https://metronome-delta-gold.vercel.app/';
 
 export interface Songs {
   currentName(): string | undefined;
+  /** The loaded song's drums, and how to save them; null when no song is loaded. */
+  currentDrums(): {
+    name: string;
+    drums: Drums | undefined;
+    save: (drums: Drums) => void;
+  } | null;
+  /** Opens the song list, to pick or add a song. */
+  openList(): void;
 }
 
 export function mountSongs({
@@ -31,6 +39,7 @@ export function mountSongs({
   toast,
   beforeSongChange,
   openDrums,
+  onCurrentChange,
 }: {
   store: Store<Settings>;
   storage: Storage | undefined;
@@ -38,6 +47,8 @@ export function mountSongs({
   /** Called while the old song is still current. */
   beforeSongChange: () => void;
   openDrums: (name: string, drums: Drums | undefined, save: (drums: Drums) => void) => void;
+  /** Another song became current, or none is. */
+  onCurrentChange: () => void;
 }): Songs {
   let book: SongBook = loadBook(storage);
   const dialog = byId<HTMLDialogElement>('songsDialog');
@@ -60,11 +71,18 @@ export function mountSongs({
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
   const commit = (next: SongBook): void => {
-    if (next.currentId !== book.currentId) beforeSongChange();
+    const switched = next.currentId !== book.currentId;
+    if (switched) beforeSongChange();
     book = next;
     saveBook(storage, book);
     render();
+    if (switched) onCurrentChange();
   };
+
+  const saveDrums =
+    (id: string) =>
+    (drums: Drums): void =>
+      commit({ ...book, songs: book.songs.map((s) => (s.id === id ? { ...s, drums } : s)) });
 
   const load = (song: Song): void => {
     commit({ ...book, currentId: song.id });
@@ -138,12 +156,7 @@ export function mountSongs({
     const drumsButton = button(t('drums.title'), '🥁', () => {
       load(song);
       dialog.close();
-      openDrums(song.name, song.drums, (drums) =>
-        commit({
-          ...book,
-          songs: book.songs.map((s) => (s.id === song.id ? { ...s, drums } : s)),
-        }),
-      );
+      openDrums(song.name, song.drums, saveDrums(song.id));
     });
     drumsButton.classList.toggle('has-drums', !!song.drums);
 
@@ -174,11 +187,12 @@ export function mountSongs({
     prevButton.hidden = nextButton.hidden = !song || book.songs.length < 2;
   }
 
-  openButton.addEventListener('click', () => {
+  const openList = (): void => {
     shareOut.hidden = true;
     render();
     dialog.showModal();
-  });
+  };
+  openButton.addEventListener('click', openList);
   for (const [el, delta] of [
     [prevButton, -1],
     [nextButton, 1],
@@ -238,5 +252,12 @@ export function mountSongs({
     if (s.language !== prev.language) render();
   });
   offerShared();
-  return { currentName: () => current()?.name };
+  return {
+    currentName: () => current()?.name,
+    currentDrums: () => {
+      const song = current();
+      return song ? { name: song.name, drums: song.drums, save: saveDrums(song.id) } : null;
+    },
+    openList,
+  };
 }

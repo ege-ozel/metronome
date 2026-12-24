@@ -1,0 +1,168 @@
+import type { DrumSection, Lane } from '../state/drums';
+import { edgeAt, edgeGlow, hitSteps } from './drumGeometry';
+
+export type RingStyle = 'triangle' | 'edge';
+
+export interface RingFrame {
+  section: DrumSection;
+  /** Which repeat of the section is playing, from 0. */
+  pass: number;
+  /** Which of the section's bars is shown. */
+  bar: number;
+  nextName: string;
+  stepsPerBar: number;
+  /** Position within the bar in steps, fraction included; null when nothing is playing. */
+  position: number | null;
+  style: RingStyle;
+  reducedMotion: boolean;
+  light: boolean;
+  ink: string;
+  muted: string;
+}
+
+/** Ring of each drum, innermost first; open and closed hats share the outer one. */
+const RING: Record<Lane, number> = { kick: 0, snare: 1, tom: 2, clap: 3, hat: 4, openHat: 4 };
+const RINGS = 5;
+const DARK: Record<Lane, string> = {
+  kick: '#ff7b72',
+  snare: '#ffb45f',
+  tom: '#6fb4ff',
+  clap: '#c79bff',
+  hat: '#5fd0a8',
+  openHat: '#b4f5dd',
+};
+const LIGHT: Record<Lane, string> = {
+  kick: '#c2362c',
+  snare: '#a85a00',
+  tom: '#1c63b8',
+  clap: '#7a3fc4',
+  hat: '#12805c',
+  openHat: '#3d6b5c',
+};
+const DRAW_ORDER: readonly Lane[] = ['hat', 'openHat', 'clap', 'tom', 'snare', 'kick'];
+
+type Point = [number, number];
+
+const rgba = (hex: string, alpha: number): string =>
+  `rgba(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;
+
+function trace(ctx: CanvasRenderingContext2D, points: readonly Point[], close: boolean): void {
+  ctx.beginPath();
+  for (const [i, [x, y]] of points.entries()) ctx[i ? 'lineTo' : 'moveTo'](x, y);
+  if (close) ctx.closePath();
+}
+
+export function drawDrumRings(
+  ctx: CanvasRenderingContext2D,
+  { width, height }: { width: number; height: number },
+  frame: RingFrame,
+): void {
+  const cx = width / 2;
+  const cy = height / 2;
+  const outer = Math.min(width, height) / 2 - 8;
+  const inner = outer * 0.36;
+  const band = (outer - inner) / RINGS;
+  const unit = outer / 160;
+  const radius = (lane: Lane): number => inner + (RING[lane] + 0.5) * band;
+  const colors = frame.light ? LIGHT : DARK;
+  const { section, stepsPerBar: steps, position } = frame;
+  const at = (lane: Lane, step: number): Point => {
+    const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
+    return [cx + radius(lane) * Math.cos(angle), cy + radius(lane) * Math.sin(angle)];
+  };
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.lineJoin = 'round';
+
+  const lanes = DRAW_ORDER.map((lane) => ({
+    lane,
+    color: colors[lane],
+    hits: hitSteps(section.lanes[lane], frame.bar * steps, steps),
+  }));
+  const playing = position === null ? null : Math.floor(position);
+
+  // Ring borders; the ring of a drum hitting right now lights up.
+  for (let k = 0; k <= RINGS; k++) {
+    const hitting = lanes.find(
+      (l) =>
+        (RING[l.lane] === k || RING[l.lane] === k - 1) && l.hits.some((h) => h.step === playing),
+    );
+    ctx.beginPath();
+    ctx.arc(cx, cy, inner + k * band, 0, Math.PI * 2);
+    ctx.lineWidth = hitting ? 2 : 1;
+    ctx.strokeStyle = hitting ? rgba(hitting.color, 0.7) : rgba(colors.hat, 0.16);
+    ctx.stroke();
+  }
+
+  for (const { lane, color, hits } of lanes) {
+    if (hits.length === 0) continue;
+    const outline = hits.map((hit) => at(lane, hit.step));
+    // The open hat is dashed, so it stays apart from the closed one on the same ring.
+    ctx.setLineDash(lane === 'openHat' ? [5 * unit, 4 * unit] : []);
+    if (frame.style === 'edge') {
+      trace(ctx, outline, true);
+      ctx.lineWidth = 9 * unit;
+      ctx.strokeStyle = rgba(color, 0.13);
+      ctx.stroke();
+    }
+    trace(ctx, outline, true);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = rgba(color, 0.45);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const edge = position === null ? null : edgeAt(hits, position, steps);
+    if (edge && hits.length > 1 && !frame.reducedMotion) {
+      const glow = edgeGlow(edge.since, edge.from.value);
+      const from = at(lane, edge.from.step);
+      const to = at(lane, edge.to.step);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 15 * unit * glow;
+      if (frame.style === 'triangle') {
+        trace(ctx, [[cx, cy], from, to], true);
+        ctx.fillStyle = rgba(color, 0.42 * glow);
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = rgba(color, glow);
+        ctx.stroke();
+      } else {
+        trace(ctx, [from, to], false);
+        ctx.lineWidth = 9 * unit;
+        ctx.strokeStyle = rgba(color, 0.65 * glow);
+        ctx.stroke();
+      }
+      trace(ctx, [from, to], false);
+      ctx.lineWidth = 2.5 * unit;
+      ctx.strokeStyle = rgba(color, glow);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    for (const hit of hits) {
+      const lit = hit.step === playing;
+      const size = (hit.value === 2 ? 5.5 : hit.value === 3 ? 3 : 4) * unit * (lit ? 1.7 : 1);
+      const [x, y] = at(lane, hit.step);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = lit ? 15 * unit : 0;
+      ctx.beginPath();
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      ctx.fillStyle = lit && !frame.light ? '#fff' : color;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // Centre: section name, which repeat, and what comes next; a halo keeps it readable.
+  ctx.textAlign = 'center';
+  ctx.shadowColor = frame.light ? '#fff' : '#000';
+  ctx.shadowBlur = 8;
+  const maxWidth = inner * 1.8;
+  ctx.fillStyle = frame.ink;
+  ctx.font = `600 ${Math.round(18 * unit)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(section.name, cx, cy - 4 * unit, maxWidth);
+  ctx.fillStyle = frame.muted;
+  ctx.font = `${Math.round(12 * unit)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(`${frame.pass + 1}/${section.repeat}`, cx, cy + 13 * unit, maxWidth);
+  ctx.fillText(`› ${frame.nextName}`, cx, cy + 28 * unit, maxWidth);
+  ctx.shadowBlur = 0;
+}

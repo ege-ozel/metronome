@@ -317,12 +317,18 @@
           <button type="button" role="radio" class="seg-btn" data-viz="circular" aria-checked="true" data-i18n="viz.circle">Circle</button>
           <button type="button" role="radio" class="seg-btn" data-viz="linear" aria-checked="false" data-i18n="viz.line">Line</button>
           <button type="button" role="radio" class="seg-btn" data-viz="poly" aria-checked="false" data-i18n="viz.poly">Poly</button>
+          <button type="button" role="radio" class="seg-btn" data-viz="drums" aria-checked="false" data-i18n="viz.drums">Drums</button>
         </div>
       </header>
 
       <section id="stage" class="stage" data-viz="circular">
         <canvas id="viz" class="viz" aria-hidden="true"></canvas>
         <canvas id="dialHub" class="dial-hub" width="52" height="52" aria-hidden="true"></canvas>
+        <canvas id="drumViz" class="viz drum-viz" aria-hidden="true"></canvas>
+        <button type="button" id="drumStyleBtn" class="chip drum-corner is-top-left">Triangle</button>
+        <button type="button" id="drumStageEditBtn" class="chip drum-corner is-top-right" data-i18n="drums.edit">Edit</button>
+        <button type="button" id="drumStageRepeatBtn" class="chip drum-corner is-bottom-left" aria-pressed="false" data-i18n="drums.repeatShort">Repeat</button>
+        <button type="button" id="drumStageClickBtn" class="chip drum-corner is-bottom-right" aria-pressed="false" data-i18n="drums.clickShort">Click</button>
       </section>
 
       <div class="side">

@@ -587,7 +587,7 @@ output {
 .seg {
   position: relative;
   display: flex;
-  width: 168px;
+  width: 212px;
   padding: 3px;
   border-radius: 999px;
   background: linear-gradient(180deg, #100f0c, #1a1812);
@@ -599,7 +599,7 @@ output {
   top: 3px;
   bottom: 3px;
   left: 3px;
-  width: calc((100% - 6px) / 3);
+  width: calc((100% - 6px) / 4);
   border-radius: 999px;
   background: linear-gradient(180deg, var(--panel), var(--panel-lo));
   box-shadow:
@@ -613,6 +613,9 @@ output {
 }
 .seg:has(.seg-btn[data-viz="poly"][aria-checked="true"]) .seg-thumb {
   transform: translateX(200%);
+}
+.seg:has(.seg-btn[data-viz="drums"][aria-checked="true"]) .seg-thumb {
+  transform: translateX(300%);
 }
 /* Polyrhythm mode rings the whole pill in the four theme colours. The thicker border takes the
    place of the padding, so the tabs and the thumb stay exactly where they are. */
@@ -628,7 +631,7 @@ output {
   top: 1px;
   bottom: 1px;
   left: 1px;
-  width: calc((100% - 2px) / 3);
+  width: calc((100% - 2px) / 4);
 }
 .seg-btn {
   position: relative;
@@ -3542,4 +3545,55 @@ html.depth-25d .knob {
 
 .song-action.has-drums {
   border-color: var(--accent-color);
+}
+
+/* Drums tab: rings in place of the beat visualiser, with a button in each corner. */
+.drum-viz,
+.drum-corner {
+  display: none;
+}
+.stage[data-viz="drums"] .drum-viz {
+  display: block;
+  color: var(--text, inherit);
+}
+.stage[data-viz="drums"] #viz,
+.stage[data-viz="drums"] .dial-hub {
+  display: none;
+}
+.stage[data-viz="drums"] .drum-corner {
+  display: block;
+  position: absolute;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.drum-corner.is-top-left {
+  top: 0;
+  left: 0;
+}
+.drum-corner.is-top-right {
+  top: 0;
+  right: 0;
+}
+.drum-corner.is-bottom-left {
+  bottom: 0;
+  left: 0;
+}
+.drum-corner.is-bottom-right {
+  bottom: 0;
+  right: 0;
+}
+.drum-corner[aria-pressed="true"] {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 4.2px var(--accent-glow);
+}
+
+/* Four tabs beside the title on the narrowest phones. */
+@media (max-width: 340px) {
+  .seg {
+    width: 150px;
+  }
+  .seg-btn {
+    padding-inline: 0;
+    font-size: 11px;
+  }
 }

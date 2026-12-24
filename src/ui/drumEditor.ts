@@ -35,11 +35,34 @@ const ROWS: readonly Lane[] = [...LANES].reverse();
 /** Time for the last hits to ring out before the transport stops after the song's end. */
 const TAIL_SECONDS = 0.4;
 
+export interface DrumView {
+  section: DrumSection;
+  pass: number;
+  bar: number;
+  nextName: string;
+  stepsPerBar: number;
+  /** False when `barIndex` is outside the song. */
+  playing: boolean;
+}
+
 export interface DrumEditor {
-  /** True while the editor is open: the transport then plays the drums. */
+  /** True on the Drums tab and while the editor is open: the transport then plays the drums. */
   isOpen(): boolean;
   open(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
-  /** Null past the end of the song, or when the editor is closed. */
+  /** Puts a song's drums on the Drums tab. */
+  show(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
+  /** Leaves the Drums tab. */
+  hide(): void;
+  /** Opens the editor for the song on the Drums tab. */
+  edit(): void;
+  /** What the rings show at `barIndex`: the first section before the start and after the end. */
+  view(barIndex: number): DrumView | null;
+  repeatSongOn(): boolean;
+  toggleRepeatSong(): void;
+  toggleClick(): void;
+  /** Called when the drums or a playback switch change. */
+  onChange(listener: () => void): void;
+  /** Null past the end of the song, or when the drums are not active. */
   positionAt(barIndex: number): ReturnType<typeof barPosition>;
   clickOn(): boolean;
   hits(beat: BeatEvent): DrumHit[];
@@ -86,6 +109,13 @@ export function mountDrumEditor({
   let endTimer: ReturnType<typeof setTimeout> | undefined;
   let litColumn = -1;
   let loading: Promise<unknown> | undefined;
+  /** The Drums tab is showing. */
+  let onStage = false;
+  const listeners: (() => void)[] = [];
+  const changed = (): void => {
+    for (const listener of listeners) listener();
+  };
+  const active = (): boolean => onStage || dialog.open;
 
   const section = (): DrumSection => drums.sections[selected] as DrumSection;
 
@@ -103,14 +133,40 @@ export function mountDrumEditor({
     });
   };
 
+  // "Loop this section" belongs to the editor: the rings always play the song.
   const positionAt = (barIndex: number) =>
-    dialog.open
-      ? barPosition(drums, barIndex, { repeat: repeatSong, loop: loop ? selected : undefined })
+    active()
+      ? barPosition(drums, barIndex, {
+          repeat: repeatSong,
+          loop: loop && dialog.open ? selected : undefined,
+        })
       : null;
+
+  const load = (name: string, existing: Drums | undefined, onSave: (d: Drums) => void): void => {
+    songName = name;
+    save = onSave;
+    drums = existing
+      ? structuredClone(existing)
+      : { sections: [emptySection(format('drums.section', { n: 1 }))] };
+    selected = 0;
+    shownBar = 0;
+    loop = false;
+    loadSamples();
+    changed();
+  };
+
+  const showDialog = (): void => {
+    if (dialog.open) return;
+    follow = engine.running;
+    dialog.showModal();
+    render();
+    sync();
+  };
 
   const change = (): void => {
     save(drums);
     render();
+    changed();
   };
 
   const cell = (lane: Lane, step: number, beatStart: boolean): HTMLButtonElement => {
@@ -260,6 +316,7 @@ export function mountDrumEditor({
     section().lanes[lane] = cycleStep(section().lanes[lane], step);
     paint(el, lane, step);
     save(drums);
+    changed();
   });
   nameInput.maxLength = MAX_SECTION_NAME;
   nameInput.addEventListener('change', () => {
@@ -332,14 +389,18 @@ export function mountDrumEditor({
     loop = !loop;
     render();
   });
-  repeatSongButton.addEventListener('click', () => {
+  const toggleRepeatSong = (): void => {
     repeatSong = !repeatSong;
     render();
-  });
-  clickButton.addEventListener('click', () => {
+    changed();
+  };
+  const toggleClick = (): void => {
     click = !click;
     render();
-  });
+    changed();
+  };
+  repeatSongButton.addEventListener('click', toggleRepeatSong);
+  clickButton.addEventListener('click', toggleClick);
   playButton.addEventListener('click', () => {
     follow = !engine.running;
     void toggle();
@@ -348,7 +409,9 @@ export function mountDrumEditor({
     cancelAnimationFrame(frame);
     clearTimeout(endTimer);
     endTimer = undefined;
-    if (engine.running) void toggle();
+    // On the Drums tab the drums keep playing behind the closed editor.
+    if (engine.running && !onStage) void toggle();
+    else changed();
   });
   store.subscribe((s, prev) => {
     if (s.bpm !== prev.bpm) bpmText.textContent = `${s.bpm} BPM`;
@@ -356,28 +419,52 @@ export function mountDrumEditor({
   });
 
   return {
-    isOpen: () => dialog.open,
+    isOpen: active,
     open(name, existing, onSave) {
       if (engine.running) void toggle();
-      songName = name;
-      save = onSave;
-      drums = existing
-        ? structuredClone(existing)
-        : { sections: [emptySection(format('drums.section', { n: 1 }))] };
-      selected = 0;
-      shownBar = 0;
-      loop = false;
-      dialog.showModal();
-      render();
-      loadSamples();
+      load(name, existing, onSave);
+      showDialog();
     },
+    show(name, existing, onSave) {
+      if (engine.running) void toggle();
+      onStage = true;
+      load(name, existing, onSave);
+    },
+    hide() {
+      if (!onStage) return;
+      if (engine.running) void toggle();
+      onStage = false;
+      changed();
+    },
+    edit: showDialog,
+    view(barIndex) {
+      if (!active()) return null;
+      const at = positionAt(barIndex);
+      const index = at?.section ?? 0;
+      const current = drums.sections[index];
+      if (!current) return null;
+      const next = drums.sections[(index + 1) % drums.sections.length] as DrumSection;
+      const { beatsPerBar, beatUnit } = store.get();
+      return {
+        section: current,
+        pass: at?.pass ?? 0,
+        bar: at?.bar ?? 0,
+        nextName: next.name,
+        stepsPerBar: stepsPerBar(beatsPerBar, beatUnit),
+        playing: at !== null,
+      };
+    },
+    repeatSongOn: () => repeatSong,
+    toggleRepeatSong,
+    toggleClick,
+    onChange: (listener) => listeners.push(listener),
     positionAt,
     clickOn: () => click,
     hits(beat) {
       const at = positionAt(beat.barIndex);
       if (!at) {
         // The first beat past the end: stop when it is heard, after the last hits ring out.
-        if (dialog.open && beat.barIndex >= 0 && !endTimer) {
+        if (active() && beat.barIndex >= 0 && !endTimer) {
           const wait = Math.max(0, beat.time - engine.ctx.currentTime) + TAIL_SECONDS;
           endTimer = setTimeout(() => {
             endTimer = undefined;

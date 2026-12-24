@@ -29,6 +29,7 @@ import { mountDeleteConfirm } from './ui/deleteConfirm';
 import { mountDialHub } from './ui/dialHub';
 import { byId } from './ui/dom';
 import { type DrumEditor, mountDrumEditor } from './ui/drumEditor';
+import { type DrumStage, mountDrumStage } from './ui/drumStage';
 import { mountErrorFloor } from './ui/errorFloor';
 import { mountInfoButtons } from './ui/infoButtons';
 import { createInfoPopup } from './ui/infoPopup';
@@ -156,6 +157,7 @@ let cachedSettings: Settings | null = null;
 let cachedPattern: Pattern | null = null;
 // Set once the editor is mounted, below; the engine only asks while playing.
 let drumEditor: DrumEditor | undefined;
+let drumStage: DrumStage | undefined;
 const drumming = (): boolean => drumEditor?.isOpen() ?? false;
 const engine = new AudioEngine({
   getDrumHits: (beat) => (drumming() ? (drumEditor?.hits(beat) ?? []) : []),
@@ -573,6 +575,7 @@ const transport = mountTransport({
     knob.invalidate();
     viz.invalidate();
     drumEditor?.sync();
+    drumStage?.invalidate();
     if (!engine.running) {
       // Stopping the metronome pauses the timer (keeping it on screen) rather than resetting
       // it — only the timer's own Stop/× buttons do that. Not when finished, though: the timer
@@ -617,7 +620,23 @@ void Promise.all([
   knob.setDisabled(false);
 });
 
-mountVizSwitch({ store });
+// The Drums tab shows the loaded song; without one it asks for a song first.
+const showDrums = (): boolean => {
+  const song = songs?.currentDrums();
+  if (!song) return false;
+  drumEditor?.show(song.name, song.drums, song.save);
+  return true;
+};
+const vizSwitch = mountVizSwitch({
+  store,
+  enterDrums: () => {
+    if (showDrums()) return true;
+    toast(t('drums.needSong'));
+    songs?.openList();
+    return false;
+  },
+  leaveDrums: () => drumEditor?.hide(),
+});
 mountControls({ store, toggle: transport.toggle });
 mountSignatureDialog({ store });
 mountPolyrhythmControls({ store });
@@ -649,7 +668,12 @@ songs = mountSongs({
   toast,
   beforeSongChange: flushPractice,
   openDrums: (name, drums, save) => drumEditor?.open(name, drums, save),
+  onCurrentChange: () => {
+    if (byId('stage').dataset.viz !== 'drums') return;
+    if (!showDrums()) vizSwitch.leaveDrums();
+  },
 });
+drumStage = mountDrumStage({ store, engine, editor: drumEditor, storage });
 mountPracticeLogView({
   getLog: () => {
     flushPractice();
