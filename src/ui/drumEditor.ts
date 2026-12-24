@@ -1,0 +1,398 @@
+import type { AudioEngine } from '../engine/audioEngine';
+import { type DrumHit, drumHits } from '../engine/drumPlayer';
+import type { BeatEvent } from '../engine/scheduler';
+import { clampBpm } from '../engine/timing';
+import { format, t } from '../i18n/i18n';
+import {
+  barPosition,
+  cycleStep,
+  type DrumSection,
+  type Drums,
+  emptySection,
+  LANES,
+  type Lane,
+  MAX_REPEAT,
+  MAX_SECTION_NAME,
+  MAX_SECTIONS,
+  stepsPerBar,
+  stepValue,
+} from '../state/drums';
+import type { Settings } from '../state/settings';
+import type { Store } from '../state/store';
+import { mountDeleteConfirm } from './deleteConfirm';
+import { byId } from './dom';
+
+const SAMPLES: Record<Lane, string> = {
+  kick: 'synth_tr808-kick',
+  snare: 'synth_tr808-snare',
+  hat: 'synth_tr808-hat-closed',
+  openHat: 'synth_tr808-hat-open',
+  tom: 'synth_tr808-tom-mid',
+  clap: 'synth_tr808-clap',
+};
+/** Rows from top to bottom: as on a drum machine, cymbals above and kick at the bottom. */
+const ROWS: readonly Lane[] = [...LANES].reverse();
+/** Time for the last hits to ring out before the transport stops after the song's end. */
+const TAIL_SECONDS = 0.4;
+
+export interface DrumEditor {
+  /** True while the editor is open: the transport then plays the drums. */
+  isOpen(): boolean;
+  open(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
+  /** Null past the end of the song, or when the editor is closed. */
+  positionAt(barIndex: number): ReturnType<typeof barPosition>;
+  clickOn(): boolean;
+  hits(beat: BeatEvent): DrumHit[];
+  /** The transport started or stopped. */
+  sync(): void;
+}
+
+export function mountDrumEditor({
+  store,
+  engine,
+  toggle,
+  onLoadError,
+}: {
+  store: Store<Settings>;
+  engine: AudioEngine;
+  toggle: () => Promise<void>;
+  onLoadError: (message: string) => void;
+}): DrumEditor {
+  const dialog = byId<HTMLDialogElement>('drumDialog');
+  const title = byId('drumTitle');
+  const chips = byId('drumSections');
+  const grid = byId('drumGrid');
+  const nameInput = byId<HTMLInputElement>('drumSectionName');
+  const barsButton = byId<HTMLButtonElement>('drumBarsBtn');
+  const repeatText = byId('drumRepeat');
+  const barSwitch = byId('drumBarSwitch');
+  const loopButton = byId<HTMLButtonElement>('drumLoopBtn');
+  const repeatSongButton = byId<HTMLButtonElement>('drumSongRepeatBtn');
+  const clickButton = byId<HTMLButtonElement>('drumClickBtn');
+  const playButton = byId<HTMLButtonElement>('drumPlayBtn');
+  const bpmText = byId('drumBpm');
+
+  let drums: Drums = { sections: [] };
+  let save: (drums: Drums) => void = () => {};
+  let songName = '';
+  let selected = 0;
+  let shownBar = 0;
+  let loop = false;
+  let repeatSong = false;
+  let click = false;
+  /** The view follows the playing section until the user picks one themselves. */
+  let follow = false;
+  let frame = 0;
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
+  let litColumn = -1;
+  let loading: Promise<unknown> | undefined;
+
+  const section = (): DrumSection => drums.sections[selected] as DrumSection;
+
+  const loadSamples = (): void => {
+    if (loading) return;
+    loading = Promise.all(
+      LANES.map(async (lane) => {
+        const response = await fetch(`${import.meta.env.BASE_URL}sounds/${SAMPLES[lane]}.wav`);
+        if (!response.ok) throw new Error(`Drum sound ${SAMPLES[lane]} failed to load`);
+        await engine.loadDrum(lane, await response.arrayBuffer());
+      }),
+    ).catch((error: unknown) => {
+      loading = undefined;
+      onLoadError(error instanceof Error ? error.message : String(error));
+    });
+  };
+
+  const positionAt = (barIndex: number) =>
+    dialog.open
+      ? barPosition(drums, barIndex, { repeat: repeatSong, loop: loop ? selected : undefined })
+      : null;
+
+  const change = (): void => {
+    save(drums);
+    render();
+  };
+
+  const cell = (lane: Lane, step: number, beatStart: boolean): HTMLButtonElement => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'drum-cell';
+    el.classList.toggle('is-beat', beatStart);
+    el.dataset.lane = lane;
+    el.dataset.step = String(step);
+    paint(el, lane, step);
+    return el;
+  };
+
+  const paint = (el: HTMLElement, lane: Lane, step: number): void => {
+    const value = stepValue(section().lanes[lane], step);
+    el.dataset.value = String(value);
+    el.setAttribute(
+      'aria-label',
+      `${t(`drums.lane.${lane}`)} ${step + 1}: ${t(`drums.value.${value}`)}`,
+    );
+  };
+
+  function renderGrid(): void {
+    const s = store.get();
+    const steps = stepsPerBar(s.beatsPerBar, s.beatUnit);
+    const perBeat = Math.max(1, 16 / s.beatUnit);
+    // Compound meters group by three eighths; 16th-note meters by four.
+    const group = s.beatUnit === 8 && s.beatsPerBar % 3 === 0 ? 6 : perBeat > 1 ? perBeat : 4;
+    grid.style.setProperty('--steps', String(steps));
+    litColumn = -1;
+    grid.replaceChildren(
+      ...ROWS.flatMap((lane) => {
+        const label = document.createElement('span');
+        label.className = 'drum-lane';
+        label.textContent = t(`drums.lane.${lane}`);
+        return [
+          label,
+          ...Array.from({ length: steps }, (_, i) =>
+            cell(lane, shownBar * steps + i, i % group === 0),
+          ),
+        ];
+      }),
+    );
+  }
+
+  function render(): void {
+    if (!dialog.open) return;
+    const s = store.get();
+    title.textContent = `${songName} · ${s.beatsPerBar}/${s.beatUnit}`;
+    bpmText.textContent = `${s.bpm} BPM`;
+    selected = Math.min(selected, drums.sections.length - 1);
+    const current = section();
+    shownBar = Math.min(shownBar, current.bars - 1);
+    chips.replaceChildren(
+      ...drums.sections.map((item, i) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip drum-chip';
+        chip.setAttribute('aria-pressed', String(i === selected));
+        chip.textContent = `${item.name} ×${item.repeat}`;
+        chip.addEventListener('click', () => {
+          selected = i;
+          shownBar = 0;
+          follow = false;
+          render();
+        });
+        return chip;
+      }),
+    );
+    if (document.activeElement !== nameInput) nameInput.value = current.name;
+    barsButton.textContent = format('drums.bars', { n: current.bars });
+    repeatText.textContent = `×${current.repeat}`;
+    barSwitch.hidden = current.bars === 1;
+    for (const button of barSwitch.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.bar) === shownBar));
+    }
+    loopButton.setAttribute('aria-pressed', String(loop));
+    repeatSongButton.setAttribute('aria-pressed', String(repeatSong));
+    clickButton.setAttribute('aria-pressed', String(click));
+    byId<HTMLButtonElement>('drumLeftBtn').disabled = selected === 0;
+    byId<HTMLButtonElement>('drumRightBtn').disabled = selected === drums.sections.length - 1;
+    byId<HTMLButtonElement>('drumAddBtn').disabled = drums.sections.length >= MAX_SECTIONS;
+    byId<HTMLButtonElement>('drumCopyBtn').disabled = drums.sections.length >= MAX_SECTIONS;
+    byId<HTMLButtonElement>('drumDeleteBtn').disabled = drums.sections.length === 1;
+    renderPlayButton();
+    renderGrid();
+  }
+
+  const renderPlayButton = (): void => {
+    playButton.textContent = engine.running ? '■' : '▶';
+    playButton.setAttribute('aria-label', t(engine.running ? 'drums.stop' : 'drums.play'));
+  };
+
+  const lightColumn = (step: number): void => {
+    if (step === litColumn) return;
+    litColumn = step;
+    for (const el of grid.querySelectorAll<HTMLElement>('.drum-cell')) {
+      el.classList.toggle('is-now', Number(el.dataset.step) === step);
+    }
+  };
+
+  /** Follows the audio clock while playing: the column being heard lights up. */
+  const tick = (): void => {
+    frame = requestAnimationFrame(tick);
+    const heard = engine.heardTime(store.get().syncOffsetMs);
+    const beat = engine.timeline.beatAt(heard);
+    const at = beat && positionAt(beat.barIndex);
+    if (!beat || !at) {
+      lightColumn(-1);
+      return;
+    }
+    const s = store.get();
+    if (follow && (at.section !== selected || at.bar !== shownBar)) {
+      selected = at.section;
+      shownBar = at.bar;
+      render();
+    }
+    if (at.section !== selected || at.bar !== shownBar) {
+      lightColumn(-1);
+      return;
+    }
+    const perBeat = Math.max(1, 16 / s.beatUnit);
+    const inside = Math.min(
+      perBeat - 1,
+      Math.max(0, Math.floor(((heard - beat.time) / beat.duration) * perBeat)),
+    );
+    lightColumn(
+      at.bar * stepsPerBar(s.beatsPerBar, s.beatUnit) + beat.beatInBar * perBeat + inside,
+    );
+  };
+
+  const sync = (): void => {
+    cancelAnimationFrame(frame);
+    clearTimeout(endTimer);
+    endTimer = undefined;
+    if (!dialog.open) return;
+    renderPlayButton();
+    if (engine.running) frame = requestAnimationFrame(tick);
+    else lightColumn(-1);
+  };
+
+  grid.addEventListener('click', (event) => {
+    const el = (event.target as Element).closest<HTMLElement>('.drum-cell');
+    if (!el) return;
+    const lane = el.dataset.lane as Lane;
+    const step = Number(el.dataset.step);
+    section().lanes[lane] = cycleStep(section().lanes[lane], step);
+    paint(el, lane, step);
+    save(drums);
+  });
+  nameInput.maxLength = MAX_SECTION_NAME;
+  nameInput.addEventListener('change', () => {
+    section().name = nameInput.value.trim() || format('drums.section', { n: selected + 1 });
+    nameInput.value = section().name;
+    change();
+  });
+  const insert = (item: DrumSection): void => {
+    if (drums.sections.length >= MAX_SECTIONS) return;
+    drums.sections.splice(selected + 1, 0, item);
+    selected++;
+    shownBar = 0;
+    follow = false;
+    change();
+  };
+  byId('drumAddBtn').addEventListener('click', () =>
+    insert(emptySection(format('drums.section', { n: drums.sections.length + 1 }))),
+  );
+  byId('drumCopyBtn').addEventListener('click', () => insert(structuredClone(section())));
+  for (const [id, delta] of [
+    ['drumLeftBtn', -1],
+    ['drumRightBtn', 1],
+  ] as const) {
+    byId(id).addEventListener('click', () => {
+      const to = selected + delta;
+      const a = drums.sections[selected];
+      const b = drums.sections[to];
+      if (!a || !b) return;
+      drums.sections[selected] = b;
+      drums.sections[to] = a;
+      selected = to;
+      change();
+    });
+  }
+  mountDeleteConfirm(byId<HTMLButtonElement>('drumDeleteBtn'), () => {
+    if (drums.sections.length === 1) return;
+    drums.sections.splice(selected, 1);
+    selected = Math.max(0, selected - 1);
+    change();
+  });
+  barsButton.addEventListener('click', () => {
+    section().bars = section().bars === 1 ? 2 : 1;
+    change();
+  });
+  for (const [id, delta] of [
+    ['drumLessBtn', -1],
+    ['drumMoreBtn', 1],
+  ] as const) {
+    byId(id).addEventListener('click', () => {
+      section().repeat = Math.min(MAX_REPEAT, Math.max(1, section().repeat + delta));
+      change();
+    });
+  }
+  for (const [id, delta] of [
+    ['drumSlowerBtn', -1],
+    ['drumFasterBtn', 1],
+  ] as const) {
+    byId(id).addEventListener('click', () => {
+      store.set({ bpm: clampBpm(store.get().bpm + delta) });
+    });
+  }
+  for (const button of barSwitch.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      shownBar = Number(button.dataset.bar);
+      follow = false;
+      render();
+    });
+  }
+  loopButton.addEventListener('click', () => {
+    loop = !loop;
+    render();
+  });
+  repeatSongButton.addEventListener('click', () => {
+    repeatSong = !repeatSong;
+    render();
+  });
+  clickButton.addEventListener('click', () => {
+    click = !click;
+    render();
+  });
+  playButton.addEventListener('click', () => {
+    follow = !engine.running;
+    void toggle();
+  });
+  dialog.addEventListener('close', () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(endTimer);
+    endTimer = undefined;
+    if (engine.running) void toggle();
+  });
+  store.subscribe((s, prev) => {
+    if (s.bpm !== prev.bpm) bpmText.textContent = `${s.bpm} BPM`;
+    if (s.language !== prev.language) render();
+  });
+
+  return {
+    isOpen: () => dialog.open,
+    open(name, existing, onSave) {
+      if (engine.running) void toggle();
+      songName = name;
+      save = onSave;
+      drums = existing
+        ? structuredClone(existing)
+        : { sections: [emptySection(format('drums.section', { n: 1 }))] };
+      selected = 0;
+      shownBar = 0;
+      loop = false;
+      dialog.showModal();
+      render();
+      loadSamples();
+    },
+    positionAt,
+    clickOn: () => click,
+    hits(beat) {
+      const at = positionAt(beat.barIndex);
+      if (!at) {
+        // The first beat past the end: stop when it is heard, after the last hits ring out.
+        if (dialog.open && beat.barIndex >= 0 && !endTimer) {
+          const wait = Math.max(0, beat.time - engine.ctx.currentTime) + TAIL_SECONDS;
+          endTimer = setTimeout(() => {
+            endTimer = undefined;
+            if (engine.running) void toggle();
+          }, wait * 1000);
+        }
+        return [];
+      }
+      const { beatsPerBar, beatUnit, swing } = store.get();
+      return drumHits(drums.sections[at.section] as DrumSection, at.bar, beat, {
+        beatsPerBar,
+        beatUnit,
+        swing,
+      });
+    },
+    sync,
+  };
+}

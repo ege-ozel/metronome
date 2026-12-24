@@ -68,7 +68,9 @@ describe('drum data', () => {
 });
 
 describe('songs with drums', () => {
-  const kick = { sections: [{ ...emptySection('Verse'), lanes: { ...emptySection('').lanes, kick: '1' } }] };
+  const kick = {
+    sections: [{ ...emptySection('Verse'), lanes: { ...emptySection('').lanes, kick: '1' } }],
+  };
   const saved = { ...captureSong(defaultSettings(), 'Song', 'a'), drums: kick };
 
   it('survives storage and a share link, and never reaches the settings', () => {

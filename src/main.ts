@@ -28,6 +28,7 @@ import { mountDebugOverlay } from './ui/debugOverlay';
 import { mountDeleteConfirm } from './ui/deleteConfirm';
 import { mountDialHub } from './ui/dialHub';
 import { byId } from './ui/dom';
+import { type DrumEditor, mountDrumEditor } from './ui/drumEditor';
 import { mountErrorFloor } from './ui/errorFloor';
 import { mountInfoButtons } from './ui/infoButtons';
 import { createInfoPopup } from './ui/infoPopup';
@@ -153,7 +154,11 @@ window.addEventListener('pagehide', flushPractice);
 // this per-tick call doesn't recompute the pattern when nothing changed.
 let cachedSettings: Settings | null = null;
 let cachedPattern: Pattern | null = null;
+// Set once the editor is mounted, below; the engine only asks while playing.
+let drumEditor: DrumEditor | undefined;
+const drumming = (): boolean => drumEditor?.isOpen() ?? false;
 const engine = new AudioEngine({
+  getDrumHits: (beat) => (drumming() ? (drumEditor?.hits(beat) ?? []) : []),
   getPattern: (barIndex) => {
     const s = store.get();
     if (s !== cachedSettings || !cachedPattern) {
@@ -167,6 +172,13 @@ const engine = new AudioEngine({
         levels: cachedPattern.levels.map((_, i) => (i === 0 ? 'accent' : 'normal')),
         subdivision: 1,
       };
+    }
+    // Drum playback: no trainer; the plain click only if asked for, and not past the song's end.
+    if (drumming()) {
+      const audible = drumEditor?.clickOn() && drumEditor.positionAt(barIndex);
+      return audible
+        ? cachedPattern
+        : { ...cachedPattern, levels: cachedPattern.levels.map(() => 'mute'), subdivision: 1 };
     }
     const { speedOn, silentOn } = s.trainer;
     if (!speedOn && !silentOn) return cachedPattern;
@@ -189,7 +201,11 @@ const engine = new AudioEngine({
     trainerRunning = false;
     followRamp(trainer.baseBpm);
   },
-  getPolyPattern: () => store.get(),
+  // Drums always run on the standard beat.
+  getPolyPattern: () => {
+    const s = store.get();
+    return drumming() ? { ...s, polyrhythm: { ...s.polyrhythm, enabled: false } } : s;
+  },
 });
 engine.setVolume(store.get().volume);
 engine.setAccentGain(store.get().accentGain);
@@ -275,7 +291,8 @@ mountDialHub(dialHub);
 const viz = new VizController(
   byId<HTMLCanvasElement>('viz'),
   {
-    running: () => engine.running,
+    // The stage is hidden behind the drum editor: no animation or beat callbacks there.
+    running: () => engine.running && !drumming(),
     heardTime: () => engine.heardTime(store.get().syncOffsetMs),
     beatAt: (time) => engine.timeline.beatAt(time),
     polyBeatAt: (layer, time) =>
@@ -555,6 +572,7 @@ const transport = mountTransport({
     wakeLock.setActive(engine.running);
     knob.invalidate();
     viz.invalidate();
+    drumEditor?.sync();
     if (!engine.running) {
       // Stopping the metronome pauses the timer (keeping it on screen) rather than resetting
       // it — only the timer's own Stop/× buttons do that. Not when finished, though: the timer
@@ -567,7 +585,7 @@ const transport = mountTransport({
     // A finished timer stays exactly as it is — showing its replay button — no matter what the
     // metronome does. Only the replay button itself (see its own click handler) restarts it;
     // otherwise a plain knob tap to start playing again would silently relaunch the countdown.
-    if (practiceFinished) return;
+    if (practiceFinished || drumming()) return;
     if (practicePaused) {
       // If elapsed is 0 the timer was reset (Stop button) — start fresh rather than resume.
       if (practiceElapsedBeforeRun === 0 && practiceTotalSeconds > 0) {
@@ -619,7 +637,19 @@ mountPracticeTimerDialog({
   },
 });
 mountMenuDrawer({ store });
-songs = mountSongs({ store, storage, toast, beforeSongChange: flushPractice });
+drumEditor = mountDrumEditor({
+  store,
+  engine,
+  toggle: () => transport.toggle(),
+  onLoadError: (error) => toast(format('toast.soundLoadError', { error })),
+});
+songs = mountSongs({
+  store,
+  storage,
+  toast,
+  beforeSongChange: flushPractice,
+  openDrums: (name, drums, save) => drumEditor?.open(name, drums, save),
+});
 mountPracticeLogView({
   getLog: () => {
     flushPractice();

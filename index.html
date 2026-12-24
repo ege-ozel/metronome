@@ -542,6 +542,51 @@
       <input id="shareOut" class="share-out" type="text" readonly hidden />
     </dialog>
 
+    <dialog id="drumDialog" class="sheet drum-sheet" aria-labelledby="drumTitle">
+      <form method="dialog" class="sheet-head">
+        <h2 id="drumTitle">Drums</h2>
+        <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
+      </form>
+      <div id="drumSections" class="drum-row"></div>
+      <div class="drum-row">
+        <input id="drumSectionName" type="text" autocomplete="off" data-i18n-aria-label="drums.sectionName" aria-label="Section name" />
+        <button type="button" id="drumAddBtn" class="chip" data-i18n="drums.add">+ Section</button>
+        <button type="button" id="drumCopyBtn" class="chip" data-i18n="drums.copy">Duplicate</button>
+        <button type="button" id="drumLeftBtn" class="chip" data-i18n-aria-label="drums.moveLeft" aria-label="Move section earlier">←</button>
+        <button type="button" id="drumRightBtn" class="chip" data-i18n-aria-label="drums.moveRight" aria-label="Move section later">→</button>
+        <button type="button" id="drumDeleteBtn" class="practice-icon-btn is-small" data-i18n-aria-label="drums.delete" aria-label="Delete section">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div class="drum-row">
+        <button type="button" id="drumBarsBtn" class="chip">1 bar</button>
+        <span class="drum-stepper">
+          <button type="button" id="drumLessBtn" class="chip" data-i18n-aria-label="drums.fewer" aria-label="Fewer repeats">−</button>
+          <output id="drumRepeat">×1</output>
+          <button type="button" id="drumMoreBtn" class="chip" data-i18n-aria-label="drums.more" aria-label="More repeats">+</button>
+        </span>
+        <span id="drumBarSwitch" class="drum-stepper" hidden>
+          <button type="button" class="chip" data-bar="0">1</button>
+          <button type="button" class="chip" data-bar="1">2</button>
+        </span>
+      </div>
+      <div class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>
+      <p class="sub-label" data-i18n="drums.hint">Tap a square: normal, accent, ghost, off.</p>
+      <div class="drum-row">
+        <button type="button" id="drumLoopBtn" class="chip" aria-pressed="false" data-i18n="drums.loop">Loop this section</button>
+        <button type="button" id="drumSongRepeatBtn" class="chip" aria-pressed="false" data-i18n="drums.repeatSong">Repeat song</button>
+        <button type="button" id="drumClickBtn" class="chip" aria-pressed="false" data-i18n="drums.click">Metronome click</button>
+      </div>
+      <div class="drum-transport">
+        <span class="drum-stepper">
+          <button type="button" id="drumSlowerBtn" class="chip" data-i18n-aria-label="nudge.slower" aria-label="Slower">−</button>
+          <output id="drumBpm">120 BPM</output>
+          <button type="button" id="drumFasterBtn" class="chip" data-i18n-aria-label="nudge.faster" aria-label="Faster">+</button>
+        </span>
+        <button type="button" id="drumPlayBtn" class="drum-play">▶</button>
+      </div>
+    </dialog>
+
     <dialog id="importDialog" class="sheet" aria-labelledby="importTitle">
       <form method="dialog" class="sheet-head">
         <h2 id="importTitle" data-i18n="songs.importTitle">Shared songs</h2>

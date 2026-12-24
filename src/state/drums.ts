@@ -56,7 +56,11 @@ export function barPosition(
   if (bar < 0) return null;
   const looped = loop === undefined ? undefined : drums.sections[loop];
   if (loop !== undefined && looped) {
-    return { section: loop, pass: Math.floor(bar / looped.bars) % looped.repeat, bar: bar % looped.bars };
+    return {
+      section: loop,
+      pass: Math.floor(bar / looped.bars) % looped.repeat,
+      bar: bar % looped.bars,
+    };
   }
   const total = drums.sections.reduce((sum, s) => sum + s.bars * s.repeat, 0);
   if (total === 0 || (bar >= total && !repeat)) return null;

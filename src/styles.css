@@ -3378,6 +3378,7 @@ html.depth-25d .knob {
   margin-top: 8px;
 }
 .song-add input,
+.drum-row input,
 .share-out {
   flex: 1;
   min-width: 0;
@@ -3442,4 +3443,103 @@ html.depth-25d .knob {
 .log-list.is-songs {
   opacity: 0.75;
   font-size: 13px;
+}
+
+/* Drum editor: a full-screen sheet with a step grid. */
+.drum-sheet {
+  width: min(100%, 760px);
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.drum-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.drum-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.drum-sheet .chip[aria-pressed="true"] {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 4.2px var(--accent-glow);
+}
+
+.drum-stepper,
+.drum-transport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.drum-transport {
+  justify-content: space-between;
+}
+
+.drum-play {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-color);
+  background: transparent;
+  color: var(--accent-color);
+  font-size: 22px;
+}
+
+.drum-scroll {
+  overflow-x: auto;
+}
+
+.drum-grid {
+  display: grid;
+  grid-template-columns: auto repeat(var(--steps, 16), minmax(15px, 1fr));
+  gap: 3px 2px;
+  align-items: center;
+}
+
+.drum-lane {
+  padding-right: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+.drum-cell {
+  height: 36px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--accent-idle);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.drum-cell.is-beat {
+  border-left: 2px solid var(--accent-color);
+}
+
+.drum-cell[data-value="1"] {
+  background: color-mix(in srgb, var(--accent-color) 65%, transparent);
+}
+
+.drum-cell[data-value="2"] {
+  background: var(--accent-color);
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
+.drum-cell[data-value="3"] {
+  background: color-mix(in srgb, var(--accent-color) 25%, transparent);
+}
+
+.drum-cell.is-now {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 0;
+}
+
+.song-action.has-drums {
+  border-color: var(--accent-color);
 }

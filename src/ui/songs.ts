@@ -1,4 +1,5 @@
 import { format, t } from '../i18n/i18n';
+import type { Drums } from '../state/drums';
 import type { Settings } from '../state/settings';
 import { decodeShare, encodeShare } from '../state/shareLink';
 import {
@@ -29,12 +30,14 @@ export function mountSongs({
   storage,
   toast,
   beforeSongChange,
+  openDrums,
 }: {
   store: Store<Settings>;
   storage: Storage | undefined;
   toast: Toast;
   /** Called while the old song is still current. */
   beforeSongChange: () => void;
+  openDrums: (name: string, drums: Drums | undefined, save: (drums: Drums) => void) => void;
 }): Songs {
   let book: SongBook = loadBook(storage);
   const dialog = byId<HTMLDialogElement>('songsDialog');
@@ -124,11 +127,25 @@ export function mountSongs({
     );
     down.disabled = index === book.songs.length - 1;
     const save = button(t('songs.update'), '⟳', () => {
-      const updated = captureSong(store.get(), song.name, song.id);
+      const updated = {
+        ...captureSong(store.get(), song.name, song.id),
+        ...(song.drums ? { drums: song.drums } : {}),
+      };
       commit({ ...book, songs: book.songs.map((s) => (s.id === song.id ? updated : s)) });
       toast(format('songs.updated', { name: song.name }));
     });
     const send = button(t('songs.share'), '↗', () => void share([song]));
+    const drumsButton = button(t('drums.title'), '🥁', () => {
+      load(song);
+      dialog.close();
+      openDrums(song.name, song.drums, (drums) =>
+        commit({
+          ...book,
+          songs: book.songs.map((s) => (s.id === song.id ? { ...s, drums } : s)),
+        }),
+      );
+    });
+    drumsButton.classList.toggle('has-drums', !!song.drums);
 
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -143,7 +160,7 @@ export function mountSongs({
       }),
     );
 
-    item.append(pick, up, down, save, send, remove);
+    item.append(pick, drumsButton, up, down, save, send, remove);
     return item;
   };
 

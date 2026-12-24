@@ -8,7 +8,8 @@
       "!**/node_modules",
       "!**/src-tauri/target",
       "!**/src-tauri/gen",
-      "!**/android"
+      "!**/android",
+      "!docs/**/*.html"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
