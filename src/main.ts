@@ -6,6 +6,7 @@ import { SoundLibrary } from './sounds/soundLibrary';
 import { SoundStore } from './sounds/soundStore';
 import { isIdleTooLong } from './state/autoStop';
 import { barCounterFinished, formatBarCounter, formatIdleBarCounter } from './state/barCounter';
+import { addPractice, loadLog, PracticeSession, saveLog } from './state/practiceLog';
 import { formatTimeLeft, practiceProgressPercent } from './state/practiceTimer';
 import {
   cycleBeatLevel,
@@ -34,9 +35,11 @@ import { mountKnob } from './ui/knob';
 import { fitColumnLabels } from './ui/labelFit';
 import { mountMenuDrawer } from './ui/menuDrawer';
 import { mountPolyrhythmControls } from './ui/polyrhythmDialog';
+import { mountPracticeLogView } from './ui/practiceLogView';
 import { mountPracticeTimerDialog } from './ui/practiceTimerDialog';
 import { createPwaReloadHandler } from './ui/pwaReload';
 import { mountSignatureDialog } from './ui/signatureDialog';
+import { mountSongs, type Songs } from './ui/songs';
 import { mountSoundDialog } from './ui/soundDialog';
 import { createSoundPreview } from './ui/soundPreview';
 import { createToast } from './ui/toast';
@@ -127,6 +130,19 @@ const errorFloor = mountErrorFloor({
   getMessage: () => t('toast.unexpectedError'),
   isBooted: () => document.documentElement.dataset.booted === 'true',
 });
+// Practice log: seconds played per day, and per song while one is loaded.
+let practiceLog = loadLog(storage);
+const practiceSession = new PracticeSession();
+let songs: Songs | undefined;
+const logPractice = (seconds: number): void => {
+  if (seconds <= 0) return;
+  practiceLog = addPractice(practiceLog, Date.now(), seconds, songs?.currentName());
+  saveLog(storage, practiceLog);
+};
+const flushPractice = (): void => logPractice(practiceSession.flush(Date.now()));
+setInterval(flushPractice, 60_000);
+window.addEventListener('pagehide', flushPractice);
+
 // Memoised on the settings object identity (the store replaces it wholesale on every `set`) so
 // this per-tick call doesn't recompute the pattern when nothing changed.
 let cachedSettings: Settings | null = null;
@@ -156,11 +172,13 @@ const engine = new AudioEngine({
   },
   getCountInBars: () => store.get().trainer.countInBars,
   onRunStart: () => {
+    practiceSession.start(Date.now());
     trainer.start(store.get().bpm);
     heardBar = 0;
     trainerRunning = true;
   },
   onRunStop: () => {
+    logPractice(practiceSession.stop(Date.now()));
     if (!trainerRunning) return;
     trainerRunning = false;
     followRamp(trainer.baseBpm);
@@ -594,6 +612,17 @@ mountPracticeTimerDialog({
   },
 });
 mountMenuDrawer({ store });
+songs = mountSongs({ store, storage, toast, beforeSongChange: flushPractice });
+mountPracticeLogView({
+  getLog: () => {
+    flushPractice();
+    return practiceLog;
+  },
+  clear: () => {
+    practiceLog = {};
+    saveLog(storage, practiceLog);
+  },
+});
 mountSoundDialog({ store, engine, sounds, library, previewSound, toast });
 mountInfoButtons(showInfo);
 mountClickFx();

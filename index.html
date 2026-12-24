@@ -328,6 +328,11 @@
       <div class="side">
         <section class="panel controls" data-i18n-aria-label="controls.ariaLabel" aria-label="Tempo controls">
           <span class="bolt tl"></span><span class="bolt tr"></span><span class="bolt bl"></span><span class="bolt br"></span>
+          <div class="song-wrap">
+            <button type="button" id="songPrevBtn" class="bar-counter song-step" data-i18n-aria-label="songs.prev" aria-label="Previous song" hidden>‹</button>
+            <button type="button" id="songsBtn" class="bar-counter trainer-btn song-name">Songs</button>
+            <button type="button" id="songNextBtn" class="bar-counter song-step" data-i18n-aria-label="songs.next" aria-label="Next song" hidden>›</button>
+          </div>
           <div class="bar-counter-wrap">
             <button type="button" id="trainerBtn" class="bar-counter trainer-btn">Training</button>
             <button type="button" id="barCounterDeleteBtn" class="practice-icon-btn is-small" data-i18n-aria-label="barCounter.deleteAriaLabel" aria-label="Turn off loop" hidden>
@@ -518,6 +523,30 @@
       </div>
     </dialog>
 
+    <dialog id="songsDialog" class="sheet" aria-labelledby="songsTitle">
+      <form method="dialog" class="sheet-head">
+        <h2 id="songsTitle" data-i18n="songs.title">Songs</h2>
+        <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
+      </form>
+      <form id="songAddForm" class="song-add">
+        <input id="songName" type="text" maxlength="60" autocomplete="off" />
+        <button type="submit" class="chip" data-i18n="songs.add">Add current</button>
+      </form>
+      <p id="songsEmpty" class="sub-label" data-i18n="songs.empty">Set up a tempo, name it and add it.</p>
+      <ol id="songList" class="song-list"></ol>
+      <button type="button" id="songsShareBtn" class="wide-btn" data-i18n="songs.shareAll">Copy list link</button>
+      <input id="shareOut" class="share-out" type="text" readonly hidden />
+    </dialog>
+
+    <dialog id="importDialog" class="sheet" aria-labelledby="importTitle">
+      <form method="dialog" class="sheet-head">
+        <h2 id="importTitle" data-i18n="songs.importTitle">Shared songs</h2>
+        <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
+      </form>
+      <ul id="importList" class="song-list"></ul>
+      <button type="button" id="importAddBtn" class="wide-btn" data-i18n="songs.importAdd">Add to my list</button>
+    </dialog>
+
     <dialog id="trainerDialog" class="sheet" aria-labelledby="trainerTitle">
       <form method="dialog" class="sheet-head">
         <h2 id="trainerTitle" data-i18n="trainer.title">Training</h2>
@@ -680,6 +709,11 @@
             <button type="button" class="info-btn" data-i18n-aria-label="depth25d.hint" data-i18n-title="depth25d.hint" aria-label="Gives the BPM knob a tilted, cylindrical 3D shape instead of a flat disc." title="Gives the BPM knob a tilted, cylindrical 3D shape instead of a flat disc.">i</button>
           </div>
         </div>
+
+        <h3 class="sheet-sub" data-i18n="log.title">Practice log</h3>
+        <ul id="logStats" class="log-list"></ul>
+        <ul id="logSongs" class="log-list is-songs"></ul>
+        <button type="button" id="logClearBtn" class="practice-icon-btn is-small" data-i18n-aria-label="log.clear" data-i18n-title="log.clear" aria-label="Clear the log" title="Clear the log"></button>
 
         <h3 class="sheet-sub" data-i18n="menu.advanced">Advanced</h3>
         <div class="field">

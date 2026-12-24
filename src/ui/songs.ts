@@ -1,0 +1,223 @@
+import { format, t } from '../i18n/i18n';
+import type { Settings } from '../state/settings';
+import { decodeShare, encodeShare } from '../state/shareLink';
+import {
+  captureSong,
+  loadBook,
+  MAX_SONGS,
+  moveSong,
+  neighbourSong,
+  type Song,
+  type SongBook,
+  saveBook,
+  songPatch,
+} from '../state/songs';
+import type { Store } from '../state/store';
+import { mountDeleteConfirm } from './deleteConfirm';
+import { byId, closeOnBackdropClick } from './dom';
+import type { Toast } from './toast';
+
+/** Where shared links point when the page's own address only works on this device. */
+const WEB_APP_URL = 'https://metronome-delta-gold.vercel.app/';
+
+export interface Songs {
+  currentName(): string | undefined;
+}
+
+export function mountSongs({
+  store,
+  storage,
+  toast,
+  beforeSongChange,
+}: {
+  store: Store<Settings>;
+  storage: Storage | undefined;
+  toast: Toast;
+  /** Called while the old song is still current. */
+  beforeSongChange: () => void;
+}): Songs {
+  let book: SongBook = loadBook(storage);
+  const dialog = byId<HTMLDialogElement>('songsDialog');
+  const importDialog = byId<HTMLDialogElement>('importDialog');
+  const nameInput = byId<HTMLInputElement>('songName');
+  const list = byId('songList');
+  const empty = byId('songsEmpty');
+  const shareAll = byId<HTMLButtonElement>('songsShareBtn');
+  const shareOut = byId<HTMLInputElement>('shareOut');
+  const openButton = byId<HTMLButtonElement>('songsBtn');
+  const prevButton = byId<HTMLButtonElement>('songPrevBtn');
+  const nextButton = byId<HTMLButtonElement>('songNextBtn');
+  closeOnBackdropClick(dialog);
+  closeOnBackdropClick(importDialog);
+
+  const current = (): Song | undefined => book.songs.find((s) => s.id === book.currentId);
+  const newId = (): string =>
+    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const commit = (next: SongBook): void => {
+    if (next.currentId !== book.currentId) beforeSongChange();
+    book = next;
+    saveBook(storage, book);
+    render();
+  };
+
+  const load = (song: Song): void => {
+    commit({ ...book, currentId: song.id });
+    store.set(songPatch(song, store.get()));
+  };
+
+  const share = async (songs: readonly Song[]): Promise<void> => {
+    const local =
+      '__TAURI_INTERNALS__' in window || /^(localhost|127\.|192\.168\.)/.test(location.hostname);
+    const base = local ? WEB_APP_URL : `${location.origin}${location.pathname}`;
+    const link = `${base}#s=${encodeShare(songs)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      shareOut.hidden = true;
+      toast(t('songs.copied'));
+    } catch {
+      // No clipboard access: show the link so it can be copied by hand.
+      shareOut.hidden = false;
+      shareOut.value = link;
+      shareOut.select();
+    }
+  };
+
+  const button = (label: string, text: string, onClick: () => void): HTMLButtonElement => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'song-action';
+    el.textContent = text;
+    el.title = label;
+    el.setAttribute('aria-label', label);
+    el.addEventListener('click', onClick);
+    return el;
+  };
+
+  const row = (song: Song, index: number): HTMLLIElement => {
+    const item = document.createElement('li');
+    item.className = 'song-row';
+    item.classList.toggle('is-current', song.id === book.currentId);
+
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'song-pick';
+    const title = document.createElement('span');
+    title.textContent = song.name;
+    const meta = document.createElement('small');
+    const { polyrhythm: p } = song;
+    meta.textContent = `${song.bpm} BPM · ${p.enabled ? `${p.a}:${p.b}` : `${song.beatsPerBar}/${song.beatUnit}`}`;
+    pick.append(title, meta);
+    pick.addEventListener('click', () => {
+      load(song);
+      dialog.close();
+    });
+
+    const up = button(t('songs.up'), '↑', () =>
+      commit({ ...book, songs: moveSong(book.songs, song.id, -1) }),
+    );
+    up.disabled = index === 0;
+    const down = button(t('songs.down'), '↓', () =>
+      commit({ ...book, songs: moveSong(book.songs, song.id, 1) }),
+    );
+    down.disabled = index === book.songs.length - 1;
+    const save = button(t('songs.update'), '⟳', () => {
+      const updated = captureSong(store.get(), song.name, song.id);
+      commit({ ...book, songs: book.songs.map((s) => (s.id === song.id ? updated : s)) });
+      toast(format('songs.updated', { name: song.name }));
+    });
+    const send = button(t('songs.share'), '↗', () => void share([song]));
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'practice-icon-btn is-small';
+    remove.title = t('songs.delete');
+    remove.setAttribute('aria-label', t('songs.delete'));
+    remove.innerHTML = byId('practiceDeleteBtn').innerHTML;
+    mountDeleteConfirm(remove, () =>
+      commit({
+        songs: book.songs.filter((s) => s.id !== song.id),
+        currentId: book.currentId === song.id ? null : book.currentId,
+      }),
+    );
+
+    item.append(pick, up, down, save, send, remove);
+    return item;
+  };
+
+  function render(): void {
+    nameInput.placeholder = t('songs.namePlaceholder');
+    list.replaceChildren(...book.songs.map(row));
+    empty.hidden = book.songs.length > 0;
+    shareAll.hidden = book.songs.length === 0;
+    const song = current();
+    openButton.textContent = song?.name ?? t('songs.title');
+    prevButton.hidden = nextButton.hidden = !song || book.songs.length < 2;
+  }
+
+  openButton.addEventListener('click', () => {
+    shareOut.hidden = true;
+    render();
+    dialog.showModal();
+  });
+  for (const [el, delta] of [
+    [prevButton, -1],
+    [nextButton, 1],
+  ] as const) {
+    el.addEventListener('click', () => {
+      const song = neighbourSong(book.songs, book.currentId, delta);
+      if (song) load(song);
+    });
+  }
+
+  byId<HTMLFormElement>('songAddForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (book.songs.length >= MAX_SONGS) {
+      toast(t('songs.full'));
+      return;
+    }
+    const name =
+      nameInput.value.trim() || format('songs.defaultName', { n: book.songs.length + 1 });
+    const song = captureSong(store.get(), name, newId());
+    commit({ songs: [...book.songs, song], currentId: song.id });
+    nameInput.value = '';
+  });
+  shareAll.addEventListener('click', () => void share(book.songs));
+
+  // A shared link only ever offers its songs: nothing changes until "Add" is pressed.
+  let incoming: Song[] = [];
+  const offerShared = (): void => {
+    const songs = decodeShare(location.hash);
+    if (!location.hash.startsWith('#s=')) return;
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    if (!songs) {
+      toast(t('songs.badLink'));
+      return;
+    }
+    incoming = songs;
+    byId('importList').replaceChildren(
+      ...songs.map((song) => {
+        const item = document.createElement('li');
+        item.textContent = `${song.name} · ${song.bpm} BPM`;
+        return item;
+      }),
+    );
+    if (!importDialog.open) importDialog.showModal();
+  };
+  byId('importAddBtn').addEventListener('click', () => {
+    const added = incoming
+      .slice(0, MAX_SONGS - book.songs.length)
+      .map((s) => ({ ...s, id: newId() }));
+    commit({ ...book, songs: [...book.songs, ...added] });
+    importDialog.close();
+    toast(format('songs.added', { n: added.length }));
+  });
+  window.addEventListener('hashchange', offerShared);
+
+  render();
+  store.subscribe((s, prev) => {
+    if (s.language !== prev.language) render();
+  });
+  offerShared();
+  return { currentName: () => current()?.name };
+}
