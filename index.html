@@ -559,8 +559,8 @@
         <input id="drumSectionName" type="text" autocomplete="off" data-i18n-aria-label="drums.sectionName" aria-label="Section name" />
         <button type="button" id="drumAddBtn" class="chip" data-i18n="drums.add">+ Section</button>
         <button type="button" id="drumCopyBtn" class="chip" data-i18n="drums.copy">Duplicate</button>
-        <button type="button" id="drumLeftBtn" class="chip" data-i18n-aria-label="drums.moveLeft" aria-label="Move section earlier">←</button>
-        <button type="button" id="drumRightBtn" class="chip" data-i18n-aria-label="drums.moveRight" aria-label="Move section later">→</button>
+        <button type="button" id="drumLeftBtn" class="chip" data-i18n-aria-label="drums.moveLeft" aria-label="Move section earlier"><svg width="28" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M27 7H1M8 1 1 7l7 6"/></svg></button>
+        <button type="button" id="drumRightBtn" class="chip" data-i18n-aria-label="drums.moveRight" aria-label="Move section later"><svg width="28" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 7h26M20 1l7 6-7 6"/></svg></button>
         <button type="button" id="drumDeleteBtn" class="practice-icon-btn is-small" data-i18n-aria-label="drums.delete" aria-label="Delete section">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -578,11 +578,12 @@
         </span>
       </div>
       <div class="drum-row">
-        <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save loop</button>
-        <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" data-i18n="drums.addLoop">Add loop</button>
+        <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save rhythm</button>
+        <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" data-i18n="drums.addLoop">Saved rhythms</button>
       </div>
       <div id="drumLibrary" hidden>
-        <p id="drumLibraryEmpty" class="sub-label" data-i18n="drums.noLoops">No saved loops yet.</p>
+        <p class="sub-label" data-i18n="drums.loopHelp">Save rhythm keeps this section’s hits. Tap a saved one to add it as a new section, in any song.</p>
+        <p id="drumLibraryEmpty" class="sub-label" data-i18n="drums.noLoops">Nothing saved yet.</p>
         <ul id="drumLibraryList" class="song-list"></ul>
       </div>
       <div class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>

@@ -434,7 +434,8 @@ export function mountDrumEditor({
     const added = next.length > loops.length ? next.at(-1) : undefined;
     loops = next;
     saveLoops(storage, loops);
-    renderLibrary();
+    // The list opens so it is clear where the rhythm went.
+    showLibrary(true);
     toast(added ? format('drums.loopSaved', { name: added.name }) : t('drums.loopExists'));
   });
   grid.addEventListener('click', (event) => {

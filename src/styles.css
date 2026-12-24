@@ -3514,6 +3514,22 @@ html.depth-25d .knob {
   white-space: nowrap;
   opacity: 0.75;
 }
+/* A name, not a button box: hover and keyboard focus brighten it instead of framing it. */
+.drum-lane:hover,
+.drum-lane:focus-visible {
+  outline: none;
+  color: var(--accent-color);
+  opacity: 1;
+}
+.drum-lane:focus-visible {
+  text-decoration-style: solid;
+}
+
+#drumLibrary {
+  border: 1px solid var(--accent-idle);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
 
 .drum-cell {
   height: 36px;
