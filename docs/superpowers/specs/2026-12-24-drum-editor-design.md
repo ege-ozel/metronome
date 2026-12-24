@@ -68,10 +68,16 @@ A song gets an optional `drums` field:
 ### Rings view
 
 Concentric rings on the stage: kick innermost, then snare, tom, clap, hats outermost (open and
-closed share a ring, drawn differently). One bar per turn, a hand sweeps with the audio clock.
-The centre shows the section name, "2/4" for its repeat and the next section's name. Reduced
-motion lights the hits without a sweeping hand. The animation keeps the ~60 fps cap and stops in a
-hidden tab.
+closed share a ring, drawn differently). Each drum's hits are joined into a polygon in its own
+colour. The polygon stays faint; only the part being played glows and fades towards the next hit.
+Two styles with a switch, chosen from the wireframe:
+
+- **Triangle** (default): the wedge from the centre to the edge being played lights up.
+- **Edge band**: a wide faded band follows the edges; only the played edge and its corner glow.
+
+The centre shows the section name, "2/4" for its repeat and the next section's name, readable over
+the glow. Reduced motion lights the hits only, without fading wedges. The animation keeps the
+~60 fps cap and stops in a hidden tab.
 
 ### Architecture
 
