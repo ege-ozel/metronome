@@ -75,6 +75,31 @@ describe('count-in', () => {
   });
 });
 
+describe('count-in visuals', () => {
+  it('lights no subdivision dot while counting in', () => {
+    const beat: BeatEvent = {
+      time: 0,
+      duration: 1,
+      beatInBar: 0,
+      beatsPerBar: 2,
+      barIndex: -1,
+      level: 'accent',
+      silent: false,
+    };
+    const frame = computeFrame({
+      running: true,
+      beat,
+      heardTime: 0.6,
+      beatsPerBar: 2,
+      levels: ['accent', 'normal'],
+      reducedMotion: false,
+      subdivision: 2,
+      subOff: [],
+    });
+    expect(frame.activeSub).toBe(-1);
+  });
+});
+
 describe('settings, idle stop and frame cap', () => {
   it('sanitises the new settings', () => {
     const d = sanitizeSettings({ swing: 90, trainer: { countInBars: 5 } });

@@ -65,7 +65,8 @@ export function computeFrame(input: FrameInput): VizFrame {
   // and the same "gone before the next click" decay rule as the beat glow above.
   let activeSub = -1;
   let subGlow = 0;
-  if (subdivision > 1 && beat.duration > 0 && since >= 0) {
+  // The count-in clicks beats only, so no dot lights there.
+  if (subdivision > 1 && beat.barIndex >= 0 && beat.duration > 0 && since >= 0) {
     const pulse = beat.duration / subdivision;
     const at = (n: number) => beat.duration * subOffset(n, subdivision, input.swing);
     // The epsilon keeps an exact boundary from counting as the previous click on float rounding.
