@@ -158,7 +158,8 @@ let cachedPattern: Pattern | null = null;
 // Set once the editor is mounted, below; the engine only asks while playing.
 let drumEditor: DrumEditor | undefined;
 let drumStage: DrumStage | undefined;
-const drumming = (): boolean => drumEditor?.isOpen() ?? false;
+// With nothing written yet, play stays a plain metronome instead of a silent bar.
+const drumming = (): boolean => (drumEditor?.isOpen() && drumEditor.hasDrums()) ?? false;
 const engine = new AudioEngine({
   getDrumHits: (beat) => (drumming() ? (drumEditor?.hits(beat) ?? []) : []),
   getPattern: (barIndex) => {

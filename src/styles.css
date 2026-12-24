@@ -3468,11 +3468,6 @@ html.depth-25d .knob {
   min-width: 0;
 }
 
-.drum-sheet .chip[aria-pressed="true"] {
-  border-color: var(--accent-color);
-  box-shadow: 0 0 4.2px var(--accent-glow);
-}
-
 .drum-stepper,
 .drum-transport {
   display: flex;
@@ -3590,9 +3585,29 @@ html.depth-25d .knob {
   bottom: 0;
   right: 0;
 }
-.drum-corner[aria-pressed="true"] {
+/* A switch that is on is filled, so it reads at a glance. */
+.drum-corner[aria-pressed="true"],
+.drum-sheet .chip[aria-pressed="true"] {
+  background: var(--accent-color);
   border-color: var(--accent-color);
-  box-shadow: 0 0 4.2px var(--accent-glow);
+  color: var(--bg);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* The empty rings' own call to action, in their middle. */
+.drum-write {
+  display: none;
+}
+.stage[data-viz="drums"] .drum-write:not([hidden]) {
+  display: block;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: max-content;
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 /* Four tabs beside the title on the narrowest phones. */

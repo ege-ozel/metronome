@@ -5,11 +5,11 @@ export type RingStyle = 'triangle' | 'edge';
 
 export interface RingFrame {
   section: DrumSection;
-  /** Which repeat of the section is playing, from 0. */
-  pass: number;
   /** Which of the section's bars is shown. */
   bar: number;
-  nextName: string;
+  /** Centre text: the title and the lines under it; all empty leaves the centre free. */
+  title: string;
+  details: readonly string[];
   stepsPerBar: number;
   /** Position within the bar in steps, fraction included; null when nothing is playing. */
   position: number | null;
@@ -152,17 +152,18 @@ export function drawDrumRings(
     }
   }
 
-  // Centre: section name, which repeat, and what comes next; a halo keeps it readable.
+  // Centre: section name and what is worth knowing about it; a halo keeps it readable.
   ctx.textAlign = 'center';
   ctx.shadowColor = frame.light ? '#fff' : '#000';
   ctx.shadowBlur = 8;
   const maxWidth = inner * 1.8;
   ctx.fillStyle = frame.ink;
   ctx.font = `600 ${Math.round(18 * unit)}px Inter, system-ui, sans-serif`;
-  ctx.fillText(section.name, cx, cy - 4 * unit, maxWidth);
+  ctx.fillText(frame.title, cx, cy - 4 * unit, maxWidth);
   ctx.fillStyle = frame.muted;
   ctx.font = `${Math.round(12 * unit)}px Inter, system-ui, sans-serif`;
-  ctx.fillText(`${frame.pass + 1}/${section.repeat}`, cx, cy + 13 * unit, maxWidth);
-  ctx.fillText(`› ${frame.nextName}`, cx, cy + 28 * unit, maxWidth);
+  for (const [i, line] of frame.details.entries()) {
+    ctx.fillText(line, cx, cy + (13 + i * 15) * unit, maxWidth);
+  }
   ctx.shadowBlur = 0;
 }

@@ -4,6 +4,7 @@ import {
   cycleStep,
   type Drums,
   emptySection,
+  hasHits,
   laneSound,
   sanitizeDrums,
   setLaneSound,
@@ -102,5 +103,15 @@ describe('drum sounds', () => {
     });
     expect(clean?.sounds).toEqual({ snare: 'custom:1' });
     expect(sanitizeDrums(drums())).not.toHaveProperty('sounds');
+  });
+});
+
+describe('hasHits', () => {
+  it('is false until a step is written', () => {
+    const written = { sections: [emptySection('a'), emptySection('b')] };
+    expect(hasHits(written)).toBe(false);
+    const second = written.sections[1];
+    if (second) second.lanes.kick = cycleStep(second.lanes.kick, 4);
+    expect(hasHits(written)).toBe(true);
   });
 });

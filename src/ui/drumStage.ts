@@ -1,5 +1,5 @@
 import type { AudioEngine } from '../engine/audioEngine';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
 import { drawDrumRings, type RingStyle } from '../viz/drumRings';
@@ -31,6 +31,7 @@ export function mountDrumStage({
   const styleButton = byId<HTMLButtonElement>('drumStyleBtn');
   const repeatButton = byId<HTMLButtonElement>('drumStageRepeatBtn');
   const clickButton = byId<HTMLButtonElement>('drumStageClickBtn');
+  const writeButton = byId<HTMLButtonElement>('drumStageWriteBtn');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D is not supported in this browser.');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,8 +56,16 @@ export function mountDrumStage({
           perBeat
         : null;
     const css = getComputedStyle(canvas);
+    const details: string[] = [];
+    if (shown.section.repeat > 1) {
+      details.push(format('drums.passOf', { n: shown.pass + 1, total: shown.section.repeat }));
+    }
+    if (shown.nextName !== null) details.push(format('drums.nextUp', { name: shown.nextName }));
+    writeButton.hidden = !shown.empty;
     drawDrumRings(context, size, {
       ...shown,
+      title: shown.empty ? '' : shown.section.name,
+      details: shown.empty ? [] : details,
       position,
       style,
       reducedMotion: reducedMotion.matches,
@@ -108,6 +117,7 @@ export function mountDrumStage({
   repeatButton.addEventListener('click', () => editor.toggleRepeatSong());
   clickButton.addEventListener('click', () => editor.toggleClick());
   byId('drumStageEditBtn').addEventListener('click', () => editor.edit());
+  writeButton.addEventListener('click', () => editor.edit());
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) invalidate();
   });

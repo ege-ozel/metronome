@@ -14,6 +14,7 @@ import {
   type DrumSection,
   type Drums,
   emptySection,
+  hasHits,
   LANES,
   type Lane,
   laneSound,
@@ -40,7 +41,10 @@ export interface DrumView {
   section: DrumSection;
   pass: number;
   bar: number;
-  nextName: string;
+  /** Null when the song has a single section. */
+  nextName: string | null;
+  /** No step written yet. */
+  empty: boolean;
   stepsPerBar: number;
   /** False when `barIndex` is outside the song. */
   playing: boolean;
@@ -49,6 +53,8 @@ export interface DrumView {
 export interface DrumEditor {
   /** True on the Drums tab and while the editor is open: the transport then plays the drums. */
   isOpen(): boolean;
+  /** False until a step is written; the transport then stays a plain metronome. */
+  hasDrums(): boolean;
   open(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
   /** Puts a song's drums on the Drums tab. */
   show(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
@@ -543,6 +549,7 @@ export function mountDrumEditor({
 
   return {
     isOpen: active,
+    hasDrums: () => hasHits(drums),
     open(name, existing, onSave) {
       if (engine.running) void toggle();
       load(name, existing, onSave);
@@ -572,7 +579,8 @@ export function mountDrumEditor({
         section: current,
         pass: at?.pass ?? 0,
         bar: at?.bar ?? 0,
-        nextName: next.name,
+        nextName: drums.sections.length > 1 ? next.name : null,
+        empty: !hasHits(drums),
         stepsPerBar: stepsPerBar(beatsPerBar, beatUnit),
         playing: at !== null,
       };

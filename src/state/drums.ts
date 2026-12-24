@@ -69,6 +69,11 @@ export function cycleStep(lane: string, step: number): string {
   return trimZeros(cells.join(''));
 }
 
+/** False while nothing has been written: there is nothing to play yet. */
+export function hasHits(drums: Drums): boolean {
+  return drums.sections.some((s) => LANES.some((lane) => /[1-3]/.test(s.lanes[lane])));
+}
+
 /** Which section, which of its repeats and which of its bars bar `bar` of the song is. Null before
  *  the start and, when not repeating, after the end. */
 export function barPosition(
