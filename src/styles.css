@@ -3506,7 +3506,15 @@ html.depth-25d .knob {
 }
 
 .drum-lane {
-  padding-right: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  align-self: stretch;
+  padding: 0 4px 0 0;
   font-size: 11px;
   white-space: nowrap;
   opacity: 0.75;

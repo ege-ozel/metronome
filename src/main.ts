@@ -620,23 +620,12 @@ void Promise.all([
   knob.setDisabled(false);
 });
 
-// The Drums tab shows the loaded song; without one it asks for a song first.
-const showDrums = (): boolean => {
+// The Drums tab shows the loaded song, or a new one that is saved once something is written.
+const showDrums = (): void => {
   const song = songs?.currentDrums();
-  if (!song) return false;
-  drumEditor?.show(song.name, song.drums, song.save);
-  return true;
+  if (song) drumEditor?.show(song.name, song.drums, song.save);
 };
-const vizSwitch = mountVizSwitch({
-  store,
-  enterDrums: () => {
-    if (showDrums()) return true;
-    toast(t('drums.needSong'));
-    songs?.openList();
-    return false;
-  },
-  leaveDrums: () => drumEditor?.hide(),
-});
+mountVizSwitch({ store, enterDrums: showDrums, leaveDrums: () => drumEditor?.hide() });
 mountControls({ store, toggle: transport.toggle });
 mountSignatureDialog({ store });
 mountPolyrhythmControls({ store });
@@ -663,6 +652,9 @@ drumEditor = mountDrumEditor({
   onLoadError: (error) => toast(format('toast.soundLoadError', { error })),
   storage,
   toast,
+  library,
+  sounds,
+  previewSound,
 });
 songs = mountSongs({
   store,
@@ -671,8 +663,7 @@ songs = mountSongs({
   beforeSongChange: flushPractice,
   openDrums: (name, drums, save) => drumEditor?.open(name, drums, save),
   onCurrentChange: () => {
-    if (byId('stage').dataset.viz !== 'drums') return;
-    if (!showDrums()) vizSwitch.leaveDrums();
+    if (byId('stage').dataset.viz === 'drums') showDrums();
   },
 });
 drumStage = mountDrumStage({ store, engine, editor: drumEditor, storage });

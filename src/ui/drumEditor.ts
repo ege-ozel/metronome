@@ -3,18 +3,24 @@ import { type DrumHit, drumHits } from '../engine/drumPlayer';
 import type { BeatEvent } from '../engine/scheduler';
 import { clampBpm } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
+import type { SoundLibrary } from '../sounds/soundLibrary';
+import type { SoundStore } from '../sounds/soundStore';
+import { BUILTIN_SOUNDS } from '../sounds/synth';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
   barPosition,
   cycleStep,
+  DEFAULT_DRUM_SOUNDS,
   type DrumSection,
   type Drums,
   emptySection,
   LANES,
   type Lane,
+  laneSound,
   MAX_REPEAT,
   MAX_SECTION_NAME,
   MAX_SECTIONS,
+  setLaneSound,
   stepsPerBar,
   stepValue,
 } from '../state/drums';
@@ -22,15 +28,9 @@ import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
 import { mountDeleteConfirm } from './deleteConfirm';
 import { byId } from './dom';
+import { openChoicePicker, type PickerChoice } from './soundPicker';
+import type { PreviewSound } from './soundPreview';
 
-const SAMPLES: Record<Lane, string> = {
-  kick: 'synth_tr808-kick',
-  snare: 'synth_tr808-snare',
-  hat: 'synth_tr808-hat-closed',
-  openHat: 'synth_tr808-hat-open',
-  tom: 'synth_tr808-tom-mid',
-  clap: 'synth_tr808-clap',
-};
 /** Rows from top to bottom: as on a drum machine, cymbals above and kick at the bottom. */
 const ROWS: readonly Lane[] = [...LANES].reverse();
 /** Time for the last hits to ring out before the transport stops after the song's end. */
@@ -78,6 +78,9 @@ export function mountDrumEditor({
   onLoadError,
   storage,
   toast,
+  library: soundLibrary,
+  sounds,
+  previewSound,
 }: {
   store: Store<Settings>;
   engine: AudioEngine;
@@ -85,6 +88,9 @@ export function mountDrumEditor({
   onLoadError: (message: string) => void;
   storage: Storage | undefined;
   toast: (message: string) => void;
+  library: SoundLibrary;
+  sounds: SoundStore;
+  previewSound: PreviewSound;
 }): DrumEditor {
   const dialog = byId<HTMLDialogElement>('drumDialog');
   const title = byId('drumTitle');
@@ -119,7 +125,6 @@ export function mountDrumEditor({
   let frame = 0;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
   let litColumn = -1;
-  let loading: Promise<unknown> | undefined;
   /** The Drums tab is showing. */
   let onStage = false;
   const listeners: (() => void)[] = [];
@@ -130,18 +135,61 @@ export function mountDrumEditor({
 
   const section = (): DrumSection => drums.sections[selected] as DrumSection;
 
-  const loadSamples = (): void => {
-    if (loading) return;
-    loading = Promise.all(
-      LANES.map(async (lane) => {
-        const response = await fetch(`${import.meta.env.BASE_URL}sounds/${SAMPLES[lane]}.wav`);
-        if (!response.ok) throw new Error(`Drum sound ${SAMPLES[lane]} failed to load`);
-        await engine.loadDrum(lane, await response.arrayBuffer());
-      }),
-    ).catch((error: unknown) => {
-      loading = undefined;
-      onLoadError(error instanceof Error ? error.message : String(error));
+  /** What each lane has, or is loading. */
+  const kit: Partial<Record<Lane, string>> = {};
+
+  /** Loads the song's sounds. A sound this device does not have plays as the 808 one; the song
+   *  keeps its choice. */
+  const loadKit = (): void => {
+    for (const lane of LANES) {
+      const id = laneSound(drums, lane);
+      if (kit[lane] === id) continue;
+      kit[lane] = id;
+      void soundLibrary
+        .resolve(id, DEFAULT_DRUM_SOUNDS[lane])
+        .then(({ pcm, error }) => {
+          if (kit[lane] !== id) return;
+          engine.setDrum(lane, pcm);
+          if (error) onLoadError(error);
+        })
+        .catch((error: unknown) => {
+          delete kit[lane];
+          onLoadError(error instanceof Error ? error.message : String(error));
+        });
+    }
+  };
+
+  const pickSound = async (lane: Lane): Promise<void> => {
+    const uploaded = await sounds.list().catch(() => []);
+    const current = laneSound(drums, lane);
+    const choice = (id: string, name: string, heading: string): PickerChoice => ({
+      name,
+      heading,
+      selected: id === current,
+      choose: () => {
+        setLaneSound(drums, lane, id);
+        save(drums);
+        loadKit();
+        render();
+        changed();
+      },
+      preview: () => previewSound(id),
     });
+    openChoicePicker(t(`drums.lane.${lane}`), [
+      ...uploaded.map((sound) => choice(sound.id, sound.name, t('soundGroup.yours'))),
+      // The drum kits first: they are what a drum lane most likely wants.
+      ...(['drumMachine', 'drums', 'woodblock', 'clock', 'builtin'] as const).flatMap((group) =>
+        Object.entries(BUILTIN_SOUNDS)
+          .filter(([, sound]) => sound.group === group)
+          .map(([id, sound]) =>
+            choice(
+              id,
+              sound.name,
+              t(group === 'builtin' ? 'soundGroup.builtin' : `soundGroup.${group}`),
+            ),
+          ),
+      ),
+    ]);
   };
 
   // "Loop this section" belongs to the editor: the rings always play the song.
@@ -163,7 +211,7 @@ export function mountDrumEditor({
     shownBar = 0;
     loop = false;
     showLibrary(false);
-    loadSamples();
+    loadKit();
     changed();
   };
 
@@ -211,9 +259,12 @@ export function mountDrumEditor({
     litColumn = -1;
     grid.replaceChildren(
       ...ROWS.flatMap((lane) => {
-        const label = document.createElement('span');
+        const label = document.createElement('button');
+        label.type = 'button';
         label.className = 'drum-lane';
         label.textContent = t(`drums.lane.${lane}`);
+        label.title = t('drums.changeSound');
+        label.addEventListener('click', () => void pickSound(lane));
         return [
           label,
           ...Array.from({ length: steps }, (_, i) =>

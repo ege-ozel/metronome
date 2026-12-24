@@ -4,7 +4,9 @@ import {
   cycleStep,
   type Drums,
   emptySection,
+  laneSound,
   sanitizeDrums,
+  setLaneSound,
   stepsPerBar,
   stepValue,
 } from '../../src/state/drums';
@@ -78,5 +80,27 @@ describe('songs with drums', () => {
     expect(stored.songs[0]?.drums).toEqual(kick);
     expect(decodeShare(`#s=${encodeShare([saved])}`)?.[0]?.drums).toEqual(kick);
     expect('drums' in songPatch(saved, defaultSettings())).toBe(false);
+  });
+});
+
+describe('drum sounds', () => {
+  const drums = () => ({ sections: [emptySection('A')] });
+
+  it('uses the 808 sample until another is picked, and forgets the default again', () => {
+    const d: Drums = drums();
+    expect(laneSound(d, 'kick')).toBe('builtin:synth_tr808-kick');
+    setLaneSound(d, 'kick', 'builtin:synth_tr909-kick');
+    expect(laneSound(d, 'kick')).toBe('builtin:synth_tr909-kick');
+    setLaneSound(d, 'kick', 'builtin:synth_tr808-kick');
+    expect(d.sounds).toBeUndefined();
+  });
+
+  it('keeps picked sounds through sanitising and drops bad ones', () => {
+    const clean = sanitizeDrums({
+      ...drums(),
+      sounds: { snare: 'custom:1', tom: 7, clap: 'x'.repeat(200), cowbell: 'a' },
+    });
+    expect(clean?.sounds).toEqual({ snare: 'custom:1' });
+    expect(sanitizeDrums(drums())).not.toHaveProperty('sounds');
   });
 });

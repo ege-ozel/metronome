@@ -14,10 +14,9 @@ export function mountVizSwitch({
   leaveDrums,
 }: {
   store: Store<Settings>;
-  /** False when there is nothing to show yet; the tab then stays where it was. */
-  enterDrums: () => boolean;
+  enterDrums: () => void;
   leaveDrums: () => void;
-}): { leaveDrums(): void } {
+}): void {
   const stage = byId('stage');
   const selector = document.querySelector<HTMLElement>('.seg');
   if (!selector) throw new Error('Missing visualizer selector.');
@@ -34,7 +33,8 @@ export function mountVizSwitch({
 
   const select = (tab: VizTab) => {
     if (tab === 'drums') {
-      if (drums || !enterDrums()) return;
+      if (drums) return;
+      enterDrums();
       drums = true;
       // Drums run on the standard beat.
       store.set({ polyrhythm: { ...store.get().polyrhythm, enabled: false } });
@@ -73,5 +73,4 @@ export function mountVizSwitch({
   };
   render(store.get());
   store.subscribe(render);
-  return { leaveDrums: leave };
 }

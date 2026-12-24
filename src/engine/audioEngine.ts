@@ -329,8 +329,8 @@ export class AudioEngine {
     this.polyBuffers[slot] = this.toBuffer(pcm);
   }
 
-  async loadDrum(lane: Lane, bytes: ArrayBuffer): Promise<void> {
-    this.drumBuffers[lane] = await this.ctx.decodeAudioData(bytes);
+  setDrum(lane: Lane, pcm: PcmData): void {
+    this.drumBuffers[lane] = this.toBuffer(pcm);
   }
 
   /** Note: decodeAudioData detaches `bytes`; pass a copy if you still need them. */

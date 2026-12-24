@@ -19,6 +19,29 @@ export interface DrumSection {
 
 export interface Drums {
   sections: DrumSection[];
+  /** Sound ids picked for this song; a lane left out plays its 808 sample. */
+  sounds?: Partial<Record<Lane, string>>;
+}
+
+export const DEFAULT_DRUM_SOUNDS: Record<Lane, string> = {
+  kick: 'builtin:synth_tr808-kick',
+  snare: 'builtin:synth_tr808-snare',
+  hat: 'builtin:synth_tr808-hat-closed',
+  openHat: 'builtin:synth_tr808-hat-open',
+  tom: 'builtin:synth_tr808-tom-mid',
+  clap: 'builtin:synth_tr808-clap',
+};
+const MAX_SOUND_ID = 80;
+
+export function laneSound(drums: Drums, lane: Lane): string {
+  return drums.sounds?.[lane] ?? DEFAULT_DRUM_SOUNDS[lane];
+}
+
+export function setLaneSound(drums: Drums, lane: Lane, id: string): void {
+  const sounds = { ...drums.sounds, [lane]: id };
+  if (id === DEFAULT_DRUM_SOUNDS[lane]) delete sounds[lane];
+  if (Object.keys(sounds).length > 0) drums.sounds = sounds;
+  else delete drums.sounds;
 }
 
 export function stepsPerBar(beatsPerBar: number, beatUnit: number): number {
@@ -96,5 +119,12 @@ export function sanitizeDrums(raw: unknown): Drums | undefined {
       }
       return section;
     });
-  return sections.length ? { sections } : undefined;
+  if (!sections.length) return undefined;
+  const drums: Drums = { sections };
+  const sounds = ((raw as { sounds?: unknown }).sounds ?? {}) as Record<string, unknown>;
+  for (const lane of LANES) {
+    const id = sounds[lane];
+    if (typeof id === 'string' && id && id.length <= MAX_SOUND_ID) setLaneSound(drums, lane, id);
+  }
+  return drums;
 }

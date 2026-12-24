@@ -23,14 +23,12 @@ const WEB_APP_URL = 'https://metronome-delta-gold.vercel.app/';
 
 export interface Songs {
   currentName(): string | undefined;
-  /** The loaded song's drums, and how to save them; null when no song is loaded. */
+  /** The loaded song's drums, and how to save them. With no song loaded, saving makes one. */
   currentDrums(): {
     name: string;
     drums: Drums | undefined;
     save: (drums: Drums) => void;
-  } | null;
-  /** Opens the song list, to pick or add a song. */
-  openList(): void;
+  };
 }
 
 export function mountSongs({
@@ -70,19 +68,37 @@ export function mountSongs({
   const newId = (): string =>
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-  const commit = (next: SongBook): void => {
+  const commit = (next: SongBook, announce = true): void => {
     const switched = next.currentId !== book.currentId;
     if (switched) beforeSongChange();
     book = next;
     saveBook(storage, book);
     render();
-    if (switched) onCurrentChange();
+    if (switched && announce) onCurrentChange();
   };
 
   const saveDrums =
     (id: string) =>
     (drums: Drums): void =>
       commit({ ...book, songs: book.songs.map((s) => (s.id === id ? { ...s, drums } : s)) });
+
+  const defaultName = (): string => format('songs.defaultName', { n: book.songs.length + 1 });
+
+  /** For drums written with no song loaded: the first save adds the song, without being asked
+   *  for a name. The drums on screen are already these, so the change is not announced. */
+  const saveDraft = (name: string): ((drums: Drums) => void) => {
+    const id = newId();
+    return (drums) => {
+      if (book.songs.some((s) => s.id === id)) {
+        saveDrums(id)(drums);
+      } else if (book.songs.length >= MAX_SONGS) {
+        toast(t('songs.full'));
+      } else {
+        const song = { ...captureSong(store.get(), name, id), drums };
+        commit({ songs: [...book.songs, song], currentId: id }, false);
+      }
+    };
+  };
 
   const load = (song: Song): void => {
     commit({ ...book, currentId: song.id });
@@ -187,12 +203,11 @@ export function mountSongs({
     prevButton.hidden = nextButton.hidden = !song || book.songs.length < 2;
   }
 
-  const openList = (): void => {
+  openButton.addEventListener('click', () => {
     shareOut.hidden = true;
     render();
     dialog.showModal();
-  };
-  openButton.addEventListener('click', openList);
+  });
   for (const [el, delta] of [
     [prevButton, -1],
     [nextButton, 1],
@@ -209,8 +224,7 @@ export function mountSongs({
       toast(t('songs.full'));
       return;
     }
-    const name =
-      nameInput.value.trim() || format('songs.defaultName', { n: book.songs.length + 1 });
+    const name = nameInput.value.trim() || defaultName();
     const song = captureSong(store.get(), name, newId());
     commit({ songs: [...book.songs, song], currentId: song.id });
     nameInput.value = '';
@@ -256,8 +270,9 @@ export function mountSongs({
     currentName: () => current()?.name,
     currentDrums: () => {
       const song = current();
-      return song ? { name: song.name, drums: song.drums, save: saveDrums(song.id) } : null;
+      if (song) return { name: song.name, drums: song.drums, save: saveDrums(song.id) };
+      const name = defaultName();
+      return { name, drums: undefined, save: saveDraft(name) };
     },
-    openList,
   };
 }
