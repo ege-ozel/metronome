@@ -51,7 +51,7 @@
   <h2>2. Çal (halkalar)</h2>
   <div class="phone">
     <div class="top"><button>☰</button><div class="tabs"><span>Daire</span><span>Çizgi</span><span>Poli</span><span class="on">Davul</span></div></div>
-    <div class="row" style="justify-content:center"><button id="modeSlice" class="on">Dilim</button><button id="modeShape">Şekil</button></div>
+    <div class="row" style="justify-content:center"><button id="modeTri" class="on">Üçgen</button><button id="modeEdge">Kenar bandı</button><button id="modeSlice">Dilim</button></div>
     <canvas id="rings" width="660" height="660"></canvas>
     <div class="row legend" id="legend" style="justify-content:center"></div>
     <div class="row" id="timeline" style="justify-content:center"></div>
@@ -108,7 +108,7 @@ function render() {
 const colors = ['#5fd0a8', '#b4f5dd', '#c79bff', '#6fb4ff', '#ffb45f', '#ff7b72'];
 const band = [4, 4, 3, 2, 1, 0];
 const INNER = 108, WIDTH = 42;
-let mode = 'slice';
+let mode = 'tri';
 const angle = (i) => (i / 16) * Math.PI * 2 - Math.PI / 2;
 const rgba = (hex, a) => `rgba(${[1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)).join(',')},${a})`;
 
@@ -131,7 +131,7 @@ function draw() {
   }
 
   // The sweeping wedge over the step being played.
-  if (playing) {
+  if (playing && mode === 'slice') {
     ctx.beginPath();
     ctx.arc(mid, mid, INNER + 5 * WIDTH + 6, angle(step - 0.5), angle(step + 0.5));
     ctx.arc(mid, mid, INNER - 6, angle(step + 0.5), angle(step - 0.5), true);
@@ -161,28 +161,65 @@ function draw() {
       });
       return;
     }
-    // Shape view: join a drum's hits into one outlined, faintly filled figure.
+    // Shape views: the figure stays faint; only the part being played glows.
     const hits = lane.map((v, i) => [v, i]).filter(([v]) => v);
     if (!hits.length) return;
     const r = INNER + band[l] * WIDTH + WIDTH / 2;
-    const lit = playing && lane[step] > 0;
-    ctx.beginPath();
-    hits.forEach(([, i], n) => ctx[n ? 'lineTo' : 'moveTo'](...at2(r, angle(i))));
-    ctx.closePath();
-    ctx.fillStyle = rgba(color, lit ? 0.3 : 0.08); ctx.fill();
-    ctx.lineWidth = lit ? 5 : 2; ctx.strokeStyle = rgba(color, lit ? 1 : 0.7); ctx.stroke();
+    const live = playing || step > 0 || pass > 0;
+    // The edge under the hand: from this drum's last hit to its next one.
+    let from = hits.length - 1;
+    hits.forEach(([, i], n) => { if (i <= step) from = n; });
+    const [v0, i0] = hits[from];
+    const [, i1] = hits[(from + 1) % hits.length];
+    // Full light on the hit, fading over the next few steps.
+    const glow = live ? Math.max(0.25, 1 - ((step - i0 + 16) % 16) / 4) * (v0 === 3 ? 0.5 : 1) : 0;
+    const p0 = at2(r, angle(i0)), p1 = at2(r, angle(i1));
+    const path = (points, close) => {
+      ctx.beginPath();
+      points.forEach((pt, n) => ctx[n ? 'lineTo' : 'moveTo'](...pt));
+      if (close) ctx.closePath();
+    };
+    const outline = hits.map(([, i]) => at2(r, angle(i)));
+
+    if (mode === 'edge') {
+      // A wide, faded version of the edges.
+      path(outline, true);
+      ctx.lineWidth = 18; ctx.strokeStyle = rgba(color, 0.13); ctx.stroke();
+    }
+    path(outline, true);
+    ctx.lineWidth = 2; ctx.strokeStyle = rgba(color, 0.45); ctx.stroke();
+
+    if (glow && hits.length > 1) {
+      ctx.shadowColor = color; ctx.shadowBlur = 30 * glow;
+      if (mode === 'tri') {
+        path([[mid, mid], p0, p1], true);
+        ctx.fillStyle = rgba(color, 0.42 * glow); ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = rgba(color, glow); ctx.stroke();
+      } else {
+        path([p0, p1], false);
+        ctx.lineWidth = 18; ctx.strokeStyle = rgba(color, 0.65 * glow); ctx.stroke();
+      }
+      path([p0, p1], false);
+      ctx.lineWidth = 5; ctx.strokeStyle = rgba(color, glow); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
     for (const [v, i] of hits) {
-      ctx.beginPath(); ctx.arc(...at2(r, angle(i)), (v === 2 ? 12 : v === 3 ? 6 : 9) * (playing && i === step ? 1.6 : 1), 0, 7);
-      ctx.fillStyle = color; ctx.fill();
+      const lit = live && i === step;
+      ctx.shadowColor = color; ctx.shadowBlur = lit ? 30 : 0;
+      ctx.beginPath(); ctx.arc(...at2(r, angle(i)), (v === 2 ? 11 : v === 3 ? 6 : 8) * (lit ? 1.7 : 1), 0, 7);
+      ctx.fillStyle = lit ? '#fff' : color; ctx.fill();
+      ctx.shadowBlur = 0;
     }
   });
 
   const next = sections[(at + 1) % sections.length];
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
   ctx.textAlign = 'center'; ctx.fillStyle = '#eae6d8'; ctx.font = '600 36px system-ui';
   ctx.fillText(s.name, mid, mid - 8);
   ctx.font = '24px system-ui'; ctx.fillStyle = '#9a957f';
   ctx.fillText(`${pass + 1}/${s.repeat}`, mid, mid + 24);
   ctx.fillText(`› ${next.name}`, mid, mid + 54);
+  ctx.shadowBlur = 0;
 }
 
 $('legend').replaceChildren(...lanes.map((name, l) => {
@@ -191,11 +228,11 @@ $('legend').replaceChildren(...lanes.map((name, l) => {
   item.style.color = colors[l];
   return item;
 }).reverse());
-for (const [id, value] of [['modeSlice', 'slice'], ['modeShape', 'shape']]) {
+const modes = [['modeTri', 'tri'], ['modeEdge', 'edge'], ['modeSlice', 'slice']];
+for (const [id, value] of modes) {
   $(id).onclick = () => {
     mode = value;
-    $('modeSlice').classList.toggle('on', value === 'slice');
-    $('modeShape').classList.toggle('on', value === 'shape');
+    for (const [other, v] of modes) $(other).classList.toggle('on', v === value);
     draw();
   };
 }
