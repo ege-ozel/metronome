@@ -64,8 +64,10 @@ export function mountDrumStage({
     writeButton.hidden = !shown.empty;
     drawDrumRings(context, size, {
       ...shown,
-      title: shown.empty ? '' : shown.section.name,
-      details: shown.empty ? [] : details,
+      // While playing the figures have the middle to themselves.
+      title: shown.empty || engine.running ? '' : shown.section.name,
+      details: shown.empty || engine.running ? [] : details,
+      beatsPerBar: s.beatsPerBar,
       position,
       style,
       reducedMotion: reducedMotion.matches,

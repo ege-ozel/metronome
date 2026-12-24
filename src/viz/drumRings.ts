@@ -11,6 +11,7 @@ export interface RingFrame {
   title: string;
   details: readonly string[];
   stepsPerBar: number;
+  beatsPerBar: number;
   /** Position within the bar in steps, fraction included; null when nothing is playing. */
   position: number | null;
   style: RingStyle;
@@ -20,9 +21,8 @@ export interface RingFrame {
   muted: string;
 }
 
-/** Ring of each drum, innermost first; open and closed hats share the outer one. */
-const RING: Record<Lane, number> = { kick: 0, snare: 1, tom: 2, clap: 3, hat: 4, openHat: 4 };
-const RINGS = 5;
+/** How far out each drum's figure sits, innermost first. */
+const RING: Record<Lane, number> = { kick: 0, snare: 1, tom: 2, clap: 3, hat: 4, openHat: 5 };
 const DARK: Record<Lane, string> = {
   kick: '#ff7b72',
   snare: '#ffb45f',
@@ -61,9 +61,9 @@ export function drawDrumRings(
   const cy = height / 2;
   const outer = Math.min(width, height) / 2 - 8;
   const inner = outer * 0.36;
-  const band = (outer - inner) / RINGS;
+  const band = (outer - inner) / RING.openHat;
   const unit = outer / 160;
-  const radius = (lane: Lane): number => inner + (RING[lane] + 0.5) * band;
+  const radius = (lane: Lane): number => inner + RING[lane] * band;
   const colors = frame.light ? LIGHT : DARK;
   const { section, stepsPerBar: steps, position } = frame;
   const at = (lane: Lane, step: number): Point => {
@@ -81,23 +81,33 @@ export function drawDrumRings(
   }));
   const playing = position === null ? null : Math.floor(position);
 
-  // Ring borders; the ring of a drum hitting right now lights up.
-  for (let k = 0; k <= RINGS; k++) {
-    const hitting = lanes.find(
-      (l) =>
-        (RING[l.lane] === k || RING[l.lane] === k - 1) && l.hits.some((h) => h.step === playing),
+  // One circle through the outermost figure, and a line where each beat starts; the first is at
+  // the top and brighter.
+  const sounding = lanes.filter((l) => l.hits.length > 0);
+  const rim = sounding.length > 0 ? Math.max(...sounding.map((l) => radius(l.lane))) : outer;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = rgba(colors.hat, 0.35);
+  ctx.beginPath();
+  ctx.arc(cx, cy, rim, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let beat = 0; beat < frame.beatsPerBar; beat++) {
+    const angle = (beat / frame.beatsPerBar) * Math.PI * 2 - Math.PI / 2;
+    ctx.strokeStyle = rgba(colors.hat, beat === 0 ? 0.45 : 0.18);
+    trace(
+      ctx,
+      [
+        [cx, cy],
+        [cx + rim * Math.cos(angle), cy + rim * Math.sin(angle)],
+      ],
+      false,
     );
-    ctx.beginPath();
-    ctx.arc(cx, cy, inner + k * band, 0, Math.PI * 2);
-    ctx.lineWidth = hitting ? 2 : 1;
-    ctx.strokeStyle = hitting ? rgba(hitting.color, 0.7) : rgba(colors.hat, 0.16);
     ctx.stroke();
   }
 
   for (const { lane, color, hits } of lanes) {
     if (hits.length === 0) continue;
     const outline = hits.map((hit) => at(lane, hit.step));
-    // The open hat is dashed, so it stays apart from the closed one on the same ring.
+    // The open hat is dashed, so it is not taken for the closed one.
     ctx.setLineDash(lane === 'openHat' ? [5 * unit, 4 * unit] : []);
     if (frame.style === 'edge') {
       trace(ctx, outline, true);

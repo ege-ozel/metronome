@@ -18,9 +18,11 @@ import {
   LANES,
   type Lane,
   laneSound,
+  MAX_LANE_NAME,
   MAX_REPEAT,
   MAX_SECTION_NAME,
   MAX_SECTIONS,
+  setLaneName,
   setLaneSound,
   stepsPerBar,
   stepValue,
@@ -28,7 +30,7 @@ import {
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
 import { mountDeleteConfirm } from './deleteConfirm';
-import { byId } from './dom';
+import { byId, closeOnBackdropClick } from './dom';
 import { openChoicePicker, type PickerChoice } from './soundPicker';
 import type { PreviewSound } from './soundPreview';
 
@@ -165,6 +167,26 @@ export function mountDrumEditor({
     }
   };
 
+  const laneName = (lane: Lane): string => drums.names?.[lane] ?? t(`drums.lane.${lane}`);
+
+  /** The drum's name, above its sounds; saved as it is typed, however the list is closed. */
+  const nameField = (lane: Lane): HTMLInputElement => {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'preset-save-input drum-name-input';
+    input.autocomplete = 'off';
+    input.maxLength = MAX_LANE_NAME;
+    input.value = drums.names?.[lane] ?? '';
+    input.placeholder = t(`drums.lane.${lane}`);
+    input.setAttribute('aria-label', t('drums.laneName'));
+    input.addEventListener('input', () => {
+      setLaneName(drums, lane, input.value);
+      save(drums);
+      render();
+    });
+    return input;
+  };
+
   const pickSound = async (lane: Lane): Promise<void> => {
     const uploaded = await sounds.list().catch(() => []);
     const current = laneSound(drums, lane);
@@ -181,7 +203,7 @@ export function mountDrumEditor({
       },
       preview: () => previewSound(id),
     });
-    openChoicePicker(t(`drums.lane.${lane}`), [
+    const choices = [
       ...uploaded.map((sound) => choice(sound.id, sound.name, t('soundGroup.yours'))),
       // The drum kits first: they are what a drum lane most likely wants.
       ...(['drumMachine', 'drums', 'woodblock', 'clock', 'builtin'] as const).flatMap((group) =>
@@ -195,7 +217,8 @@ export function mountDrumEditor({
             ),
           ),
       ),
-    ]);
+    ];
+    openChoicePicker(laneName(lane), choices, undefined, nameField(lane));
   };
 
   // "Loop this section" belongs to the editor: the rings always play the song.
@@ -249,10 +272,7 @@ export function mountDrumEditor({
   const paint = (el: HTMLElement, lane: Lane, step: number): void => {
     const value = stepValue(section().lanes[lane], step);
     el.dataset.value = String(value);
-    el.setAttribute(
-      'aria-label',
-      `${t(`drums.lane.${lane}`)} ${step + 1}: ${t(`drums.value.${value}`)}`,
-    );
+    el.setAttribute('aria-label', `${laneName(lane)} ${step + 1}: ${t(`drums.value.${value}`)}`);
   };
 
   function renderGrid(): void {
@@ -268,7 +288,7 @@ export function mountDrumEditor({
         const label = document.createElement('button');
         label.type = 'button';
         label.className = 'drum-lane';
-        label.textContent = t(`drums.lane.${lane}`);
+        label.textContent = laneName(lane);
         label.title = t('drums.changeSound');
         label.addEventListener('click', () => void pickSound(lane));
         return [
@@ -423,6 +443,21 @@ export function mountDrumEditor({
     else lightColumn(-1);
   };
 
+  closeOnBackdropClick(dialog);
+  // Two taps, since there is no undo.
+  const clearButton = byId<HTMLButtonElement>('drumClearBtn');
+  const armClear = (armed: boolean): void => {
+    clearButton.classList.toggle('is-armed', armed);
+    clearButton.dataset.i18n = armed ? 'drums.clearConfirm' : 'drums.clear';
+    clearButton.textContent = t(armed ? 'drums.clearConfirm' : 'drums.clear');
+  };
+  clearButton.addEventListener('click', () => {
+    if (!clearButton.classList.contains('is-armed')) return armClear(true);
+    armClear(false);
+    section().lanes = emptySection('').lanes;
+    change();
+  });
+  clearButton.addEventListener('blur', () => armClear(false));
   libraryButton.addEventListener('click', () => showLibrary(Boolean(library.hidden)));
   byId('drumLoopSaveBtn').addEventListener('click', () => {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

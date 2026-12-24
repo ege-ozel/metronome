@@ -5,12 +5,19 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 }
 
 /**
- * A click lands on the <dialog> element itself only when it hits the
- * ::backdrop (a click inside the dialog's own box always hits a child).
+ * A tap on the ::backdrop targets the <dialog> itself, but so does one on the dialog's own padding
+ * or the gaps between its rows, so only a point outside the box closes it.
  */
 export function closeOnBackdropClick(dialog: HTMLDialogElement): void {
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    const inside =
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom;
+    if (!inside) dialog.close();
   });
 }
 

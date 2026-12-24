@@ -3524,6 +3524,28 @@ html.depth-25d .knob {
 .drum-lane:focus-visible {
   text-decoration-style: solid;
 }
+/* Nor the press glow every button draws around itself. */
+.drum-lane:active::after,
+.drum-lane.btn-flash::after {
+  content: none;
+}
+
+.drum-name-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.drum-scroll {
+  border-top: 1px solid var(--accent-idle);
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+#drumClearBtn.is-armed {
+  border-color: var(--confirm-danger);
+  color: var(--confirm-danger);
+}
 
 #drumLibrary {
   border: 1px solid var(--accent-idle);

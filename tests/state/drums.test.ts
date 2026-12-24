@@ -7,6 +7,7 @@ import {
   hasHits,
   laneSound,
   sanitizeDrums,
+  setLaneName,
   setLaneSound,
   stepsPerBar,
   stepValue,
@@ -113,5 +114,22 @@ describe('hasHits', () => {
     const second = written.sections[1];
     if (second) second.lanes.kick = cycleStep(second.lanes.kick, 4);
     expect(hasHits(written)).toBe(true);
+  });
+});
+
+describe('lane names', () => {
+  it('keeps a song’s own name for a drum and drops an emptied one', () => {
+    const named = { sections: [emptySection('a')] } as Drums;
+    setLaneName(named, 'tom', '  Floor tom  ');
+    expect(named.names).toEqual({ tom: 'Floor tom' });
+    expect(sanitizeDrums(JSON.parse(JSON.stringify(named)))?.names).toEqual({ tom: 'Floor tom' });
+    setLaneName(named, 'tom', ' ');
+    expect(named.names).toBeUndefined();
+  });
+
+  it('cuts a long name', () => {
+    const named = { sections: [emptySection('a')] } as Drums;
+    setLaneName(named, 'kick', 'x'.repeat(40));
+    expect(named.names?.kick).toHaveLength(14);
   });
 });

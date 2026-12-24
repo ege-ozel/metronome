@@ -202,6 +202,7 @@ export function openChoicePicker(
   title: string,
   choices: PickerChoice[],
   footer?: HTMLElement,
+  header?: HTMLElement,
 ): void {
   const state = getShared();
   state.activeSelect = null;
@@ -223,7 +224,7 @@ export function openChoicePicker(
   const list = document.createElement('div');
   list.className = 'sound-picker-flat';
   list.append(...items);
-  state.list.replaceChildren(list, ...(footer ? [footer] : []));
+  state.list.replaceChildren(...(header ? [header] : []), list, ...(footer ? [footer] : []));
   if (!state.dialog.open) state.dialog.showModal();
 }
 
