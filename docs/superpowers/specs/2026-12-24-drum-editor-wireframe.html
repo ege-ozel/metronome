@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronobeat davul ekranı taslağı</title>
+<style>
+  :root { --bg:#17160f; --panel:#242219; --line:#4a4738; --ink:#eae6d8; --muted:#9a957f; --acc:#5fd0a8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0c0c09; color:var(--ink); font:14px/1.4 system-ui,sans-serif; display:flex; flex-wrap:wrap; justify-content:center; gap:24px; padding:16px; }
+  .phone { width:360px; max-width:100%; background:var(--bg); border:1px solid var(--line); border-radius:24px; padding:14px; display:flex; flex-direction:column; gap:12px; }
+  h2 { width:100%; margin:0; text-align:center; font-size:13px; font-weight:500; color:var(--muted); }
+  .col { display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .top { display:flex; justify-content:space-between; align-items:center; }
+  .tabs { display:flex; gap:2px; border:1px solid var(--line); border-radius:99px; padding:2px; }
+  .tabs span { padding:4px 8px; border-radius:99px; color:var(--muted); font-size:12px; }
+  .tabs .on { color:var(--acc); border:1px solid var(--acc); }
+  button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:99px; padding:6px 12px; cursor:pointer; }
+  button.on { color:var(--acc); border-color:var(--acc); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .grid { display:grid; grid-template-columns:46px repeat(16,1fr); gap:2px; align-items:center; }
+  .grid label { font-size:11px; color:var(--muted); }
+  .cell { height:34px; padding:0; border-radius:4px; }
+  .cell:nth-of-type(4n+1) { border-left-color:var(--muted); }
+  .cell.v1 { background:var(--acc); }
+  .cell.v2 { background:#d6fff0; }
+  .cell.v3 { background:#2f5c4c; }
+  .cell.now { outline:2px solid #fff; }
+  .legend { font-size:11px; color:var(--muted); }
+  canvas { width:100%; aspect-ratio:1; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:10px; display:flex; justify-content:space-between; align-items:center; }
+  .knob { width:84px; height:84px; border-radius:50%; font-size:22px; color:var(--acc); border:3px solid var(--acc); }
+</style>
+</head>
+<body>
+
+<div class="col">
+  <h2>1. Yaz (ızgara) — karelere dokun</h2>
+  <div class="phone">
+    <div class="top"><button>✕</button><b>Şarkı 1 · 120 · 4/4</b><button class="on">Kaydet</button></div>
+    <div class="row" id="chips"></div>
+    <div class="row"><button>Çoğalt</button><button>Sil</button><button>← →</button><button id="bars">1 ölçü</button><button class="on">Tekrar ×<span id="rep">8</span></button></div>
+    <div class="grid" id="grid"></div>
+    <div class="legend">Dokun: boş → normal → vurgulu (açık) → hayalet (koyu)</div>
+    <div class="row"><button id="loop">Bu bölümü döndür</button><button>Metronom klikı</button></div>
+    <div class="panel"><span>Swing 50%</span><button class="knob play">▶</button><span>120 BPM</span></div>
+  </div>
+</div>
+
+<div class="col">
+  <h2>2. Çal (halkalar)</h2>
+  <div class="phone">
+    <div class="top"><button>☰</button><div class="tabs"><span>Daire</span><span>Çizgi</span><span>Poli</span><span class="on">Davul</span></div></div>
+    <canvas id="rings" width="660" height="660"></canvas>
+    <div class="row" id="timeline" style="justify-content:center"></div>
+    <div class="row" style="justify-content:space-between"><button>Şarkılar</button><button>Düzenle</button><button>Baştan tekrar</button></div>
+    <div class="panel"><span>Ön sayım: 1</span><button class="knob play">▶</button><span>120 BPM</span></div>
+  </div>
+</div>
+
+<script>
+const lanes = ['Hi-hat', 'Açık hat', 'Clap', 'Tom', 'Snare', 'Kick'];
+const make = (spec) => lanes.map((_, i) => Array.from({ length: 16 }, (_, s) => (spec[i] || {})[s] || 0));
+const every = (n, v = 1) => Object.fromEntries(Array.from({ length: 16 / n }, (_, i) => [i * n, v]));
+const sections = [
+  { name: 'Giriş', repeat: 2, hits: make({ 0: every(4) }) },
+  { name: 'Kıta', repeat: 8, hits: make({ 0: every(2), 4: { 4: 2, 12: 2, 7: 3 }, 5: { 0: 2, 8: 1, 10: 1 } }) },
+  { name: 'Nakarat', repeat: 4, hits: make({ 0: every(2), 1: { 14: 1 }, 2: { 4: 1, 12: 1 }, 4: { 4: 2, 12: 2 }, 5: every(4) }) },
+  { name: 'Fill', repeat: 1, hits: make({ 3: { 8: 1, 9: 1, 10: 2, 11: 1 }, 4: { 0: 1, 4: 1, 12: 2, 13: 2, 14: 2, 15: 2 }, 5: { 0: 2 } }) },
+];
+let sel = 1, playing = false, step = 0, pass = 0, at = 1, loop = false, last = 0;
+const $ = (id) => document.getElementById(id);
+
+function render() {
+  const s = sections[sel];
+  $('rep').textContent = s.repeat;
+  $('chips').replaceChildren(...sections.map((x, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${x.name} ×${x.repeat}`;
+    if (i === sel) b.className = 'on';
+    b.onclick = () => { sel = i; at = i; pass = 0; step = 0; render(); };
+    return b;
+  }), Object.assign(document.createElement('button'), { textContent: '+' }));
+  const cells = [];
+  lanes.forEach((name, l) => {
+    cells.push(Object.assign(document.createElement('label'), { textContent: name }));
+    s.hits[l].forEach((v, i) => {
+      const c = document.createElement('button');
+      c.className = `cell v${v}${playing && at === sel && i === step ? ' now' : ''}`;
+      c.setAttribute('aria-label', `${name} ${i + 1}`);
+      c.onclick = () => { s.hits[l][i] = (v + 1) % 4; render(); };
+      cells.push(c);
+    });
+  });
+  $('grid').replaceChildren(...cells);
+  $('timeline').replaceChildren(...sections.map((x, i) => {
+    const b = document.createElement('button');
+    b.textContent = x.name;
+    if (i === at) b.className = 'on';
+    return b;
+  }));
+  draw();
+}
+
+function draw() {
+  const ctx = $('rings').getContext('2d'), mid = 330, s = sections[at];
+  ctx.clearRect(0, 0, 660, 660);
+  const radius = [300, 300, 255, 215, 175, 135];
+  const point = (r, i) => { const a = (i / 16) * Math.PI * 2 - Math.PI / 2; return [mid + r * Math.cos(a), mid + r * Math.sin(a)]; };
+  ctx.lineWidth = 2; ctx.strokeStyle = '#4a4738';
+  new Set(radius).forEach((r) => { ctx.beginPath(); ctx.arc(mid, mid, r, 0, 7); ctx.stroke(); });
+  s.hits.forEach((lane, l) => lane.forEach((v, i) => {
+    if (!v) return;
+    const [x, y] = point(radius[l], i), lit = playing && i === step;
+    ctx.beginPath(); ctx.arc(x, y, (v === 2 ? 17 : v === 3 ? 8 : 13) * (lit ? 1.35 : 1), 0, 7);
+    ctx.fillStyle = lit ? '#fff' : v === 3 ? '#2f5c4c' : '#5fd0a8';
+    if (l === 1) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 5; ctx.stroke(); } else ctx.fill();
+  }));
+  const [hx, hy] = point(315, step);
+  ctx.strokeStyle = '#5fd0a8'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(...point(100, step)); ctx.lineTo(hx, hy); ctx.stroke();
+  const next = sections[(at + 1) % sections.length];
+  ctx.textAlign = 'center'; ctx.fillStyle = '#eae6d8'; ctx.font = '600 42px system-ui';
+  ctx.fillText(s.name, mid, mid - 6);
+  ctx.font = '26px system-ui'; ctx.fillStyle = '#9a957f';
+  ctx.fillText(`${pass + 1}/${s.repeat}`, mid, mid + 30);
+  ctx.fillText(`sırada: ${next.name}`, mid, mid + 64);
+}
+
+function tick(t) {
+  if (!playing) return;
+  if (t - last >= 125) {
+    last = t; step++;
+    if (step === 16) {
+      step = 0; pass++;
+      if (pass >= sections[at].repeat) { pass = 0; if (!loop) { at = (at + 1) % sections.length; sel = at; } }
+    }
+    render();
+  }
+  requestAnimationFrame(tick);
+}
+
+document.querySelectorAll('.play').forEach((b) => (b.onclick = () => {
+  playing = !playing;
+  document.querySelectorAll('.play').forEach((p) => (p.textContent = playing ? '❚❚' : '▶'));
+  if (playing) { at = sel; requestAnimationFrame(tick); }
+  render();
+}));
+$('loop').onclick = () => { loop = !loop; $('loop').classList.toggle('on', loop); };
+render();
+</script>
+</body>
+</html>
