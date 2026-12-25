@@ -107,3 +107,21 @@ describe('the segmented slices view', () => {
     expect(laneAt(size, frame('gapSlices'), [188, 188 - middleOfKick])).toBe('kick');
   });
 });
+
+it('slices the clock from the centre to each dot of the outermost drum', () => {
+  const drawn = frame('clock');
+  drawn.section.lanes.hat = '1000100010001000';
+  const colours: string[] = [];
+  const state: Record<string, unknown> = {};
+  const ctx = new Proxy(state, {
+    get: (target, key: string) => {
+      if (key in target) return target[key];
+      if (key === 'stroke') return () => colours.push(String(state.strokeStyle));
+      return () => ({ width: 0 });
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  drawDrumRings(ctx, size, drawn);
+  const hat = colours.filter((c) => c === 'rgba(95,208,168,0.4)');
+  expect(hat).toHaveLength(4);
+  expect(colours.filter((c) => c.startsWith('rgba(255,123,114'))).toHaveLength(0);
+});

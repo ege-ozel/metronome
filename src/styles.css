@@ -619,7 +619,8 @@ output {
 }
 /* Polyrhythm mode rings the whole pill in the four theme colours. The thicker border takes the
    place of the padding, so the tabs and the thumb stay exactly where they are. */
-.seg.is-polyrhythm {
+.seg.is-polyrhythm,
+.seg.is-drums {
   padding: 1px;
   border: 3px solid transparent;
   background:
@@ -627,7 +628,14 @@ output {
     conic-gradient(from 0deg, #4fb894, #d99a3f, #58a6ff, #b0b4bc, #4fb894) border-box;
   box-shadow: 0 0 8px var(--select-soft);
 }
-.seg.is-polyrhythm .seg-thumb {
+/* Drums gets the same ring in the drums' own colours. */
+.seg.is-drums {
+  background:
+    linear-gradient(180deg, #100f0c, #1a1812) padding-box,
+    conic-gradient(from 0deg, #ff7b72, #ffb45f, #5fd0a8, #6fb4ff, #c79bff, #ff7b72) border-box;
+}
+.seg.is-polyrhythm .seg-thumb,
+.seg.is-drums .seg-thumb {
   top: 1px;
   bottom: 1px;
   left: 1px;
@@ -3229,6 +3237,12 @@ html.depth-25d .knob {
     )
     border-box;
 }
+:root[data-theme="light"] .seg.is-drums {
+  background:
+    linear-gradient(110deg, #efe9d9 0%, #fffdf6 38%, #f5ead8 100%) padding-box,
+    conic-gradient(from 0deg, #c2362c, #a85a00, #12805c, #1c63b8, #7a3fc4, #c2362c) border-box;
+  box-shadow: 0 2px 8px rgb(60 50 30 / 0.12);
+}
 :root[data-theme="light"] .seg.is-polyrhythm {
   background:
     linear-gradient(110deg, #efe9d9 0%, #fffdf6 38%, #f5ead8 100%) padding-box,
@@ -3640,6 +3654,36 @@ html.depth-25d .knob {
   border-color: var(--accent-color);
   color: var(--bg);
   box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* Which colour is which drum, between the two lower buttons. */
+.drum-legend {
+  display: none;
+}
+.stage[data-viz="drums"] .drum-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 10px;
+  position: absolute;
+  bottom: 2px;
+  left: 84px;
+  right: 72px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.drum-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--drum);
 }
 
 /* The empty rings' own call to action, in their middle. */

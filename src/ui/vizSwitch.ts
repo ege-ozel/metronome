@@ -66,6 +66,7 @@ export function mountVizSwitch({
     stage.dataset.viz = drums ? 'drums' : poly ? 'circular' : s.visualizer;
     const current: VizTab = drums ? 'drums' : poly ? 'poly' : s.visualizer;
     selector.classList.toggle('is-polyrhythm', poly);
+    selector.classList.toggle('is-drums', current === 'drums');
     selector.setAttribute('aria-label', t('viz.ariaLabel'));
     for (const button of buttons) {
       button.setAttribute('aria-checked', String(button.dataset.viz === current));

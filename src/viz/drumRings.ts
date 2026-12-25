@@ -62,6 +62,9 @@ const LIGHT: Record<Lane, string> = {
 const ROW_ORDER: readonly Lane[] = ['openHat', 'hat', 'clap', 'tom', 'snare', 'kick'];
 const DRAW_ORDER: readonly Lane[] = ['hat', 'openHat', 'clap', 'tom', 'snare', 'kick'];
 
+/** A drum's colour on the given background. */
+export const laneColor = (lane: Lane, light: boolean): string => (light ? LIGHT : DARK)[lane];
+
 const rgba = (hex: string, alpha: number): string =>
   `rgba(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;
 
@@ -418,6 +421,17 @@ export function drawDrumRings(
         ctx.fill();
       }
       ctx.shadowBlur = 0;
+    }
+  }
+
+  // The clock has no outlines, so lines from the centre to the outermost drum's dots cut the
+  // circle into as many parts as that drum hits.
+  if (frame.style === 'clock') {
+    const widest = sounding.find((l) => radius(l.lane) === rim);
+    for (const point of widest?.points ?? []) {
+      ctx.strokeStyle = rgba(colors[(widest as (typeof sounding)[number]).lane], 0.4);
+      trace(ctx, [[cx, cy], point], false);
+      ctx.stroke();
     }
   }
 

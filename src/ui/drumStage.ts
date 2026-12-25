@@ -4,7 +4,7 @@ import { LANES, type Lane } from '../state/drums';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
 import type { Point } from '../viz/drumGeometry';
-import { drawDrumRings, laneAt, RING_STYLES, type RingStyle } from '../viz/drumRings';
+import { drawDrumRings, laneAt, laneColor, RING_STYLES, type RingStyle } from '../viz/drumRings';
 import { frameDue } from '../viz/renderPolicy';
 import { byId } from './dom';
 import type { DrumEditor } from './drumEditor';
@@ -34,6 +34,8 @@ export function mountDrumStage({
   const repeatButton = byId<HTMLButtonElement>('drumStageRepeatBtn');
   const clickButton = byId<HTMLButtonElement>('drumStageClickBtn');
   const writeButton = byId<HTMLButtonElement>('drumStageWriteBtn');
+  const legend = byId('drumLegend');
+  let legendShown = '';
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D is not supported in this browser.');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,6 +48,21 @@ export function mountDrumStage({
   let size = { width: 0, height: 0 };
 
   const visible = (): boolean => stage.dataset.viz === 'drums';
+
+  /** Which drums are in the picture, each with its colour; the rows name them already. */
+  const renderLegend = (entries: readonly { name: string; color: string }[]): void => {
+    const key = JSON.stringify(entries);
+    if (key === legendShown) return; // drawing runs every frame
+    legendShown = key;
+    legend.replaceChildren(
+      ...entries.map(({ name, color }) => {
+        const item = document.createElement('li');
+        item.textContent = name;
+        item.style.setProperty('--drum', color);
+        return item;
+      }),
+    );
+  };
 
   const draw = (): void => {
     const s = store.get();
@@ -67,6 +84,15 @@ export function mountDrumStage({
     }
     if (shown.nextName !== null) details.push(format('drums.nextUp', { name: shown.nextName }));
     writeButton.hidden = !shown.empty;
+    const light = s.theme === 'light';
+    renderLegend(
+      style === 'rows'
+        ? []
+        : LANES.filter((l) => /[1-9]/.test(shown.section.lanes[l])).map((l) => ({
+            name: editor.laneName(l),
+            color: laneColor(l, light),
+          })),
+    );
     drawDrumRings(context, size, {
       ...shown,
       // While playing the figures have the middle to themselves.
@@ -78,7 +104,7 @@ export function mountDrumStage({
       names: Object.fromEntries(LANES.map((l) => [l, editor.laneName(l)])) as Record<Lane, string>,
       focus: focus && { ...focus, label: editor.laneName(focus.lane) },
       reducedMotion: reducedMotion.matches,
-      light: s.theme === 'light',
+      light,
       ink: css.color,
       muted: css.getPropertyValue('--muted').trim() || css.color,
     });
@@ -100,8 +126,7 @@ export function mountDrumStage({
 
   const renderButtons = (): void => {
     const key = `drums.style.${style}` as const;
-    styleButton.dataset.i18n = key; // so a language change translates it too
-    styleButton.textContent = t(key);
+    styleButton.textContent = `${t(key)} · ${RING_STYLES.indexOf(style) + 1}/${RING_STYLES.length}`;
     repeatButton.setAttribute('aria-pressed', String(editor.repeatSongOn()));
     clickButton.setAttribute('aria-pressed', String(editor.clickOn()));
   };
@@ -159,7 +184,10 @@ export function mountDrumStage({
     if (!document.hidden) invalidate();
   });
   reducedMotion.addEventListener('change', invalidate);
-  store.subscribe(invalidate);
+  store.subscribe(() => {
+    renderButtons(); // the view's name follows the language
+    invalidate();
+  });
   editor.onChange(() => {
     renderButtons();
     invalidate();
