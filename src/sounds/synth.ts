@@ -147,6 +147,7 @@ export const BUILTIN_SOUNDS: Record<string, BuiltinSound> = {
     'vcsl_HiHat_HitC_v3_rr1_Mid',
     'drums',
   ),
+  'builtin:vcsl_HiHat_HitO_rr1_Mid': fileSound('Hi-hat Open', 'vcsl_HiHat_HitO_rr1_Mid', 'drums'),
   'builtin:vcsl_Snare2_HitSN_v5_rr1_Mid': fileSound(
     'Snare',
     'vcsl_Snare2_HitSN_v5_rr1_Mid',

@@ -18,6 +18,10 @@ describe('drum kits', () => {
     }
   });
 
+  it('opens the acoustic hat with an acoustic recording', () => {
+    expect(DRUM_KITS.acoustic.openHat).toBe('builtin:vcsl_HiHat_HitO_rr1_Mid');
+  });
+
   it('plays 808 when nothing was picked', () => {
     expect(kitOf(fresh())).toBe('808');
   });

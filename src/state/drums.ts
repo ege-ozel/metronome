@@ -53,8 +53,7 @@ export const DRUM_KITS: Record<KitId, Record<Lane, string>> = {
     kick: 'builtin:vcsl_BDrumNew_hit_v5_rr1_Sum',
     snare: 'builtin:vcsl_Snare2_HitSN_v5_rr1_Mid',
     hat: 'builtin:vcsl_HiHat_Close_rr1_Mid',
-    // No acoustic open hat ships yet.
-    openHat: DEFAULT_DRUM_SOUNDS.openHat,
+    openHat: 'builtin:vcsl_HiHat_HitO_rr1_Mid',
     tom: 'builtin:vcsl_TomH_HitS_v3_rr1_Mid',
     clap: 'builtin:vcsl_Clap_rr1',
   },
