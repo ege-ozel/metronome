@@ -3571,10 +3571,43 @@ html.depth-25d .knob {
   color: var(--confirm-danger);
 }
 
+.drum-menu {
+  position: relative;
+}
+
 #drumLibrary {
-  border: 1px solid var(--accent-idle);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+  width: min(280px, 80vw);
+  max-height: 55vh;
+  overflow-y: auto;
+  border: 1px solid var(--accent-color);
   border-radius: 12px;
   padding: 8px 10px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+.drum-beat-row,
+.drum-beats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.drum-beat-row .sub-label {
+  margin: 0;
+}
+
+.drum-beat {
+  min-width: 36px;
+}
+
+.drum-cell.is-out {
+  opacity: 0.3;
 }
 
 .drum-cell {

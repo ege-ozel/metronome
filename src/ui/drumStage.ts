@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../engine/audioEngine';
+import { swungPosition } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
 import { LANES, type Lane } from '../state/drums';
 import type { Settings } from '../state/settings';
@@ -74,8 +75,8 @@ export function mountDrumStage({
     // Past the end of the song, or in the count-in, the figures stay unlit.
     const position =
       beat && shown.playing
-        ? (beat.beatInBar + Math.min(0.999, Math.max(0, (heard - beat.time) / beat.duration))) *
-          perBeat
+        ? beat.beatInBar * perBeat +
+          swungPosition((heard - beat.time) / beat.duration, perBeat, s.swing)
         : null;
     const css = getComputedStyle(canvas);
     const details: string[] = [];

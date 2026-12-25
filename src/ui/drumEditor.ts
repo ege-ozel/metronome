@@ -1,13 +1,15 @@
 import type { AudioEngine } from '../engine/audioEngine';
 import { type DrumHit, drumHits } from '../engine/drumPlayer';
 import type { BeatEvent } from '../engine/scheduler';
-import { clampBpm } from '../engine/timing';
+import { clampBpm, swungPosition } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
+import { DRUM_EXAMPLES } from '../state/drumExamples';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
+  type BeatRange,
   barPosition,
   cycleStep,
   DEFAULT_DRUM_SOUNDS,
@@ -18,14 +20,17 @@ import {
   LANES,
   type Lane,
   laneSound,
+  loopBeat,
   MAX_LANE_NAME,
   MAX_REPEAT,
   MAX_SECTION_NAME,
   MAX_SECTIONS,
   setLaneName,
   setLaneSound,
+  songBarOf,
   stepsPerBar,
   stepValue,
+  tapBeat,
 } from '../state/drums';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
@@ -118,6 +123,8 @@ export function mountDrumEditor({
   const library = byId('drumLibrary');
   const libraryList = byId('drumLibraryList');
   const libraryButton = byId<HTMLButtonElement>('drumLoopAddBtn');
+  const exampleList = byId('drumExampleList');
+  const beatRow = byId('drumBeats');
   // Read once: the source button swaps its icon while it asks for confirmation.
   const trashIcon = byId('drumDeleteBtn').innerHTML;
   let loops = loadLoops(storage);
@@ -128,6 +135,10 @@ export function mountDrumEditor({
   let selected = 0;
   let shownBar = 0;
   let loop = false;
+  /** Beats of the shown section being repeated; null when none are picked. */
+  let range: BeatRange | null = null;
+  /** Bars added to the transport's count, so the song continues where an editor loop left it. */
+  let shift = 0;
   let repeatSong = false;
   let click = false;
   /** The view follows the playing section until the user picks one themselves. */
@@ -223,14 +234,50 @@ export function mountDrumEditor({
     openChoicePicker(laneName(lane), choices, undefined, nameField(lane));
   };
 
-  // "Loop this section" belongs to the editor: the rings always play the song.
-  const positionAt = (barIndex: number) =>
-    active()
-      ? barPosition(drums, barIndex, {
-          repeat: repeatSong,
-          loop: loop && dialog.open ? selected : undefined,
-        })
-      : null;
+  // The editor's loops belong to the editor: the rings always play the song.
+  const looping = (): boolean => dialog.open && (loop || range !== null);
+
+  /** What sounds on a beat of the transport: the section, its bar and the beat in that bar. */
+  const spot = (barIndex: number, beatInBar: number) => {
+    if (!active() || barIndex < 0) return null;
+    if (dialog.open && range) {
+      const { beatsPerBar } = store.get();
+      const beat = loopBeat(range, barIndex * beatsPerBar + beatInBar);
+      const bar = Math.floor(beat / beatsPerBar);
+      return { section: selected, pass: 0, bar, beat: beat % beatsPerBar };
+    }
+    const at = barPosition(drums, looping() ? barIndex : barIndex + shift, {
+      repeat: repeatSong,
+      loop: looping() ? selected : undefined,
+    });
+    return at && { ...at, beat: beatInBar };
+  };
+  const positionAt = (barIndex: number) => spot(barIndex, 0);
+
+  /** The song goes on from the section an editor loop was repeating. */
+  const continueFromLoop = (): void => {
+    if (!engine.running) return;
+    const now = engine.timeline.beatAt(engine.heardTime(store.get().syncOffsetMs));
+    if (!now || now.barIndex < 0) return;
+    const own = section();
+    const { beatsPerBar } = store.get();
+    const bar = range
+      ? Math.floor(loopBeat(range, now.barIndex * beatsPerBar + now.beatInBar) / beatsPerBar)
+      : now.barIndex % (own.bars * own.repeat);
+    shift = songBarOf(drums, selected, bar) - now.barIndex;
+  };
+  const leaveLoop = (): void => {
+    if (looping()) continueFromLoop();
+  };
+  const leaveClosedLoop = (): void => {
+    if (loop || range) continueFromLoop();
+  };
+
+  const clearRange = (): void => {
+    if (!range) return;
+    if (!loop) leaveLoop();
+    range = null;
+  };
 
   const load = (name: string, existing: Drums | undefined, onSave: (d: Drums) => void): void => {
     songName = name;
@@ -241,6 +288,8 @@ export function mountDrumEditor({
     selected = 0;
     shownBar = 0;
     loop = false;
+    range = null;
+    shift = 0;
     showLibrary(false);
     loadKit();
     changed();
@@ -267,6 +316,8 @@ export function mountDrumEditor({
     el.classList.toggle('is-beat', beatStart);
     el.dataset.lane = lane;
     el.dataset.step = String(step);
+    const beat = Math.floor(step / Math.max(1, 16 / store.get().beatUnit));
+    el.classList.toggle('is-out', range !== null && (beat < range.from || beat > range.to));
     paint(el, lane, step);
     return el;
   };
@@ -319,6 +370,7 @@ export function mountDrumEditor({
         chip.setAttribute('aria-pressed', String(i === selected));
         chip.textContent = `${item.name} ×${item.repeat}`;
         chip.addEventListener('click', () => {
+          if (i !== selected) clearRange();
           selected = i;
           shownBar = 0;
           follow = false;
@@ -343,29 +395,82 @@ export function mountDrumEditor({
     byId<HTMLButtonElement>('drumCopyBtn').disabled = drums.sections.length >= MAX_SECTIONS;
     byId<HTMLButtonElement>('drumDeleteBtn').disabled = drums.sections.length === 1;
     renderPlayButton();
+    renderBeats();
     renderGrid();
     renderLibrary();
   }
 
+  /** One button per beat of the shown bar. */
+  function renderBeats(): void {
+    const { beatsPerBar } = store.get();
+    // A pick past the end is left over from a longer section or signature.
+    if (range && range.to >= section().bars * beatsPerBar) range = null;
+    beatRow.replaceChildren(
+      ...Array.from({ length: beatsPerBar }, (_, i) => {
+        const beat = shownBar * beatsPerBar + i;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'chip drum-beat';
+        button.textContent = String(i + 1);
+        button.setAttribute(
+          'aria-pressed',
+          String(range !== null && beat >= range.from && beat <= range.to),
+        );
+        button.addEventListener('click', () => {
+          const next = tapBeat(range, beat);
+          if (!next) clearRange();
+          else {
+            range = next;
+            loop = false;
+          }
+          follow = false;
+          render();
+          changed();
+        });
+        return button;
+      }),
+    );
+  }
+
   const barSteps = (): number => stepsPerBar(store.get().beatsPerBar, store.get().beatUnit);
 
-  const loopRow = (loop: DrumLoop): HTMLLIElement => {
+  /** A rhythm fills the shown section when it is empty, and otherwise follows it as a new one. */
+  const use = (item: DrumSection): void => {
+    showLibrary(false);
+    clearRange();
+    if (LANES.some((lane) => section().lanes[lane])) {
+      insert(item);
+      return;
+    }
+    drums.sections[selected] = item;
+    shownBar = 0;
+    change();
+  };
+
+  const rhythmRow = (
+    text: string,
+    info: { bars: number; stepsPerBar: number },
+    choose: () => void,
+  ): HTMLLIElement => {
     const item = document.createElement('li');
     item.className = 'song-row';
     const pick = document.createElement('button');
     pick.type = 'button';
     pick.className = 'song-pick';
     const name = document.createElement('span');
-    name.textContent = loop.name;
+    name.textContent = text;
     const meta = document.createElement('small');
-    meta.textContent = format('drums.loopMeta', { bars: loop.bars, steps: loop.stepsPerBar });
+    meta.textContent = format('drums.loopMeta', { bars: info.bars, steps: info.stepsPerBar });
     pick.append(name, meta);
-    // A loop only fits a bar of the same length.
-    pick.disabled = loop.stepsPerBar !== barSteps() || drums.sections.length >= MAX_SECTIONS;
-    pick.addEventListener('click', () => {
-      showLibrary(false);
-      insert(loopSection(loop));
-    });
+    // A rhythm only fits a bar of the same length.
+    pick.disabled = info.stepsPerBar !== barSteps();
+    pick.addEventListener('click', choose);
+    item.append(pick);
+    return item;
+  };
+
+  const loopRow = (loop: DrumLoop): HTMLLIElement => {
+    const item = rhythmRow(loop.name, loop, () => use(loopSection(loop)));
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'practice-icon-btn is-small';
@@ -376,7 +481,7 @@ export function mountDrumEditor({
       saveLoops(storage, loops);
       renderLibrary();
     });
-    item.append(pick, remove);
+    item.append(remove);
     return item;
   };
 
@@ -384,6 +489,14 @@ export function mountDrumEditor({
     if (library.hidden) return;
     libraryList.replaceChildren(...loops.map(loopRow));
     byId('drumLibraryEmpty').hidden = loops.length > 0;
+    exampleList.replaceChildren(
+      ...DRUM_EXAMPLES.map((example) =>
+        rhythmRow(example.name, example, () => {
+          const { name, bars, lanes } = example;
+          use({ name, bars, repeat: 1, lanes: { ...lanes } });
+        }),
+      ),
+    );
   }
 
   function showLibrary(shown: boolean): void {
@@ -410,7 +523,7 @@ export function mountDrumEditor({
     frame = requestAnimationFrame(tick);
     const heard = engine.heardTime(store.get().syncOffsetMs);
     const beat = engine.timeline.beatAt(heard);
-    const at = beat && positionAt(beat.barIndex);
+    const at = beat && spot(beat.barIndex, beat.beatInBar);
     if (!beat || !at) {
       lightColumn(-1);
       return;
@@ -426,19 +539,15 @@ export function mountDrumEditor({
       return;
     }
     const perBeat = Math.max(1, 16 / s.beatUnit);
-    const inside = Math.min(
-      perBeat - 1,
-      Math.max(0, Math.floor(((heard - beat.time) / beat.duration) * perBeat)),
-    );
-    lightColumn(
-      at.bar * stepsPerBar(s.beatsPerBar, s.beatUnit) + beat.beatInBar * perBeat + inside,
-    );
+    const inside = Math.floor(swungPosition((heard - beat.time) / beat.duration, perBeat, s.swing));
+    lightColumn(at.bar * stepsPerBar(s.beatsPerBar, s.beatUnit) + at.beat * perBeat + inside);
   };
 
   const sync = (): void => {
     cancelAnimationFrame(frame);
     clearTimeout(endTimer);
     endTimer = undefined;
+    if (!engine.running) shift = 0;
     if (!dialog.open) return;
     renderPlayButton();
     if (engine.running) frame = requestAnimationFrame(tick);
@@ -493,6 +602,7 @@ export function mountDrumEditor({
   });
   const insert = (item: DrumSection): void => {
     if (drums.sections.length >= MAX_SECTIONS) return;
+    clearRange();
     drums.sections.splice(selected + 1, 0, item);
     selected++;
     shownBar = 0;
@@ -512,6 +622,7 @@ export function mountDrumEditor({
       const a = drums.sections[selected];
       const b = drums.sections[to];
       if (!a || !b) return;
+      clearRange();
       drums.sections[selected] = b;
       drums.sections[to] = a;
       selected = to;
@@ -520,6 +631,7 @@ export function mountDrumEditor({
   }
   mountDeleteConfirm(byId<HTMLButtonElement>('drumDeleteBtn'), () => {
     if (drums.sections.length === 1) return;
+    clearRange();
     drums.sections.splice(selected, 1);
     selected = Math.max(0, selected - 1);
     change();
@@ -553,7 +665,9 @@ export function mountDrumEditor({
     });
   }
   loopButton.addEventListener('click', () => {
+    if (loop) leaveLoop();
     loop = !loop;
+    range = null;
     render();
   });
   const toggleRepeatSong = (): void => {
@@ -572,7 +686,14 @@ export function mountDrumEditor({
     follow = !engine.running;
     void toggle();
   });
+  // The menu closes when the tap lands anywhere else.
+  dialog.addEventListener('pointerdown', (event) => {
+    const target = event.target as Element;
+    if (!library.hidden && !target.closest('.drum-menu')) showLibrary(false);
+  });
   dialog.addEventListener('close', () => {
+    // `open` is already false here, so this does not ask whether a loop is on screen.
+    leaveClosedLoop();
     cancelAnimationFrame(frame);
     clearTimeout(endTimer);
     endTimer = undefined;
@@ -631,7 +752,7 @@ export function mountDrumEditor({
     positionAt,
     clickOn: () => click,
     hits(beat) {
-      const at = positionAt(beat.barIndex);
+      const at = spot(beat.barIndex, beat.beatInBar);
       if (!at) {
         // The first beat past the end: stop when it is heard, after the last hits ring out.
         if (active() && beat.barIndex >= 0 && !endTimer) {
@@ -644,7 +765,8 @@ export function mountDrumEditor({
         return [];
       }
       const { beatsPerBar, beatUnit, swing } = store.get();
-      return drumHits(drums.sections[at.section] as DrumSection, at.bar, beat, {
+      const sounding = { ...beat, beatInBar: at.beat };
+      return drumHits(drums.sections[at.section] as DrumSection, at.bar, sounding, {
         beatsPerBar,
         beatUnit,
         swing,

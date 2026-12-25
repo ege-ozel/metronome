@@ -6,11 +6,14 @@ import {
   emptySection,
   hasHits,
   laneSound,
+  loopBeat,
   sanitizeDrums,
   setLaneName,
   setLaneSound,
+  songBarOf,
   stepsPerBar,
   stepValue,
+  tapBeat,
 } from '../../src/state/drums';
 import { defaultSettings } from '../../src/state/settings';
 import { decodeShare, encodeShare } from '../../src/state/shareLink';
@@ -131,5 +134,30 @@ describe('lane names', () => {
     const named = { sections: [emptySection('a')] } as Drums;
     setLaneName(named, 'kick', 'x'.repeat(40));
     expect(named.names?.kick).toHaveLength(14);
+  });
+});
+
+describe('editor loops', () => {
+  it('repeats one tapped beat, widens to a second, and stops on a tap inside', () => {
+    const one = tapBeat(null, 2);
+    expect(one).toEqual({ from: 2, to: 2 });
+    expect(tapBeat(one, 0)).toEqual({ from: 0, to: 2 });
+    expect(tapBeat(one, 2)).toBeNull();
+    expect(tapBeat({ from: 0, to: 2 }, 1)).toBeNull();
+    expect(tapBeat({ from: 0, to: 1 }, 3)).toEqual({ from: 3, to: 3 });
+  });
+
+  it('cycles the beats of the range', () => {
+    expect([0, 1, 2, 3, 4].map((n) => loopBeat({ from: 1, to: 2 }, n))).toEqual([1, 2, 1, 2, 1]);
+    expect([0, 5].map((n) => loopBeat({ from: 3, to: 3 }, n))).toEqual([3, 3]);
+  });
+
+  it('finds where the song continues after a section loop', () => {
+    const intro = { ...emptySection('intro'), repeat: 2 };
+    const verse = { ...emptySection('verse'), bars: 2 as const, repeat: 3 };
+    const drums = { sections: [intro, verse] };
+    expect(songBarOf(drums, 0, 9)).toBe(1);
+    expect(songBarOf(drums, 1, 0)).toBe(2);
+    expect(songBarOf(drums, 1, 7)).toBe(3);
   });
 });

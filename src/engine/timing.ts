@@ -19,3 +19,14 @@ export function subOffset(k: number, subdivision: number, swing = 50): number {
   }
   return k / subdivision;
 }
+
+/** How far into a beat's steps `fraction` (0..1) is, in steps: the whole part changes when that
+ *  step sounds, swing included. */
+export function swungPosition(fraction: number, subdivision: number, swing = 50): number {
+  const at = Math.min(0.999, Math.max(0, fraction));
+  let k = 0;
+  while (k + 1 < subdivision && subOffset(k + 1, subdivision, swing) <= at) k++;
+  const from = subOffset(k, subdivision, swing);
+  const to = k + 1 < subdivision ? subOffset(k + 1, subdivision, swing) : 1;
+  return k + (at - from) / (to - from);
+}

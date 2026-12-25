@@ -148,3 +148,28 @@ export function sanitizeDrums(raw: unknown): Drums | undefined {
   }
   return drums;
 }
+
+/** Beats of one section repeated in the editor, counted from the section's start. */
+export interface BeatRange {
+  from: number;
+  to: number;
+}
+
+/** A tap picks one beat, a second tap widens to it, a tap inside the pick clears it. */
+export function tapBeat(range: BeatRange | null, beat: number): BeatRange | null {
+  if (range && beat >= range.from && beat <= range.to) return null;
+  if (!range || range.from !== range.to) return { from: beat, to: beat };
+  return { from: Math.min(range.from, beat), to: Math.max(range.from, beat) };
+}
+
+/** The section's beat heard as the `count`th beat of the loop. */
+export function loopBeat({ from, to }: BeatRange, count: number): number {
+  return from + (count % (to - from + 1));
+}
+
+/** The bar of the song to continue from when a loop of `section` has reached its bar `bar`. */
+export function songBarOf(drums: Drums, section: number, bar: number): number {
+  const before = drums.sections.slice(0, section).reduce((sum, s) => sum + s.bars * s.repeat, 0);
+  const own = drums.sections[section];
+  return own ? before + (bar % (own.bars * own.repeat)) : before;
+}

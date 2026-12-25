@@ -579,14 +579,22 @@
         </span>
       </div>
       <div class="drum-row">
-        <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save rhythm</button>
-        <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" data-i18n="drums.addLoop">Saved rhythms</button>
+        <div class="drum-menu">
+          <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" aria-controls="drumLibrary" data-i18n="drums.rhythms">Rhythms ▾</button>
+          <div id="drumLibrary" hidden>
+            <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save this rhythm</button>
+            <p class="sub-label" data-i18n="drums.saved">Saved</p>
+            <p id="drumLibraryEmpty" class="sub-label" data-i18n="drums.noLoops">Nothing saved yet.</p>
+            <ul id="drumLibraryList" class="song-list"></ul>
+            <p class="sub-label" data-i18n="drums.examples">Examples</p>
+            <ul id="drumExampleList" class="song-list"></ul>
+          </div>
+        </div>
         <button type="button" id="drumClearBtn" class="chip" data-i18n="drums.clear">Reset</button>
       </div>
-      <div id="drumLibrary" hidden>
-        <p class="sub-label" data-i18n="drums.loopHelp">Save rhythm keeps this section’s hits. Tap a saved one to add it as a new section, in any song.</p>
-        <p id="drumLibraryEmpty" class="sub-label" data-i18n="drums.noLoops">Nothing saved yet.</p>
-        <ul id="drumLibraryList" class="song-list"></ul>
+      <div class="drum-row drum-beat-row">
+        <span class="sub-label" data-i18n="drums.loopBeats">Loop beats</span>
+        <span id="drumBeats" class="drum-beats"></span>
       </div>
       <div class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>
       <p class="sub-label" data-i18n="drums.hint">Tap a square: normal, accent, ghost, off.</p>
