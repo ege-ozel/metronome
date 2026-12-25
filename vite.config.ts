@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   base: process.env.GITHUB_PAGES === 'true' ? '/metronome/' : '/',
   clearScreen: false,
+  // Shown in the menu, so it is clear which version a device is running.
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   server: { host: '0.0.0.0', port: 5173, strictPort: true },
   build: { target: 'es2022' },
   plugins: [

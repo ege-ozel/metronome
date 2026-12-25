@@ -1452,6 +1452,16 @@ html.depth-25d .knob {
      never consulted. */
   touch-action: pan-y;
 }
+#updateBlock {
+  margin-top: 10px;
+}
+
+.update-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .drawer-link {
   display: block;
   padding: 12px 14px;

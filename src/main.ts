@@ -40,6 +40,7 @@ import { mountPolyrhythmControls } from './ui/polyrhythmDialog';
 import { mountPracticeLogView } from './ui/practiceLogView';
 import { mountPracticeTimerDialog } from './ui/practiceTimerDialog';
 import { createPwaReloadHandler } from './ui/pwaReload';
+import { createUpdateChecker } from './ui/pwaUpdate';
 import { mountSignatureDialog } from './ui/signatureDialog';
 import { mountSongs, type Songs } from './ui/songs';
 import { mountSoundDialog } from './ui/soundDialog';
@@ -47,6 +48,7 @@ import { createSoundPreview } from './ui/soundPreview';
 import { createToast } from './ui/toast';
 import { mountTrainerDialog } from './ui/trainerDialog';
 import { mountTransport } from './ui/transport';
+import { mountUpdateRow } from './ui/updateRow';
 import { mountVizSwitch } from './ui/vizSwitch';
 import { createWakeLock } from './ui/wakeLock';
 import { VizController } from './viz/vizController';
@@ -701,17 +703,38 @@ if (new URLSearchParams(location.search).has('debug')) {
   mountDebugOverlay(byId('debug'), engine);
 }
 
-if (!('__TAURI_INTERNALS__' in window)) {
+if ('__TAURI_INTERNALS__' in window) {
+  // The desktop app is updated by installing a new one, not by a service worker.
+  byId('updateBlock').hidden = true;
+} else {
+  const isRunning = () => engine.running;
+  const onVisibilityChange = (listener: () => void) =>
+    document.addEventListener('visibilitychange', listener);
+  const reload = () => location.reload();
+  const updates = createUpdateChecker({
+    isVisible: () => !document.hidden,
+    onVisibilityChange,
+    isRunning,
+    reload,
+  });
+  mountUpdateRow(updates, isRunning);
+  const reloadWhenIdle = createPwaReloadHandler({
+    isRunning,
+    isHidden: () => document.hidden,
+    onVisibilityChange,
+    reload,
+  });
   import('virtual:pwa-register')
     .then(({ registerSW }) =>
       registerSW({
         immediate: true,
-        onNeedReload: createPwaReloadHandler({
-          isRunning: () => engine.running,
-          isHidden: () => document.hidden,
-          onVisibilityChange: (listener) => document.addEventListener('visibilitychange', listener),
-          reload: () => location.reload(),
-        }),
+        onRegisteredSW: (_url, registration) => {
+          if (registration) updates.attach(registration);
+        },
+        onNeedReload: () => {
+          updates.markReady();
+          reloadWhenIdle();
+        },
       }),
     )
     .catch(() => {
