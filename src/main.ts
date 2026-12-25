@@ -658,6 +658,11 @@ drumEditor = mountDrumEditor({
   library,
   sounds,
   previewSound,
+  addSong: (name, part) => {
+    const added = songs?.addImported(name, part);
+    if (added) drumEditor?.open(added.name, added.drums, added.save);
+    return Boolean(added);
+  },
 });
 songs = mountSongs({
   store,

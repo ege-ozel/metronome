@@ -17,7 +17,7 @@ import {
 } from '../../src/state/drums';
 import { defaultSettings } from '../../src/state/settings';
 import { decodeShare, encodeShare } from '../../src/state/shareLink';
-import { captureSong, loadBook, songPatch } from '../../src/state/songs';
+import { captureSong, importedSong, loadBook, songPatch } from '../../src/state/songs';
 
 const song = (name: string, bars: 1 | 2, repeat: number) => ({
   ...emptySection(name),
@@ -159,5 +159,29 @@ describe('editor loops', () => {
     expect(songBarOf(drums, 0, 9)).toBe(1);
     expect(songBarOf(drums, 1, 0)).toBe(2);
     expect(songBarOf(drums, 1, 7)).toBe(3);
+  });
+});
+
+describe('song from a drum file', () => {
+  it('takes the file’s tempo and signature, straight and without polyrhythm', () => {
+    const now = {
+      ...defaultSettings(),
+      swing: 66,
+      polyrhythm: { ...defaultSettings().polyrhythm, enabled: true },
+    };
+    const drums = {
+      sections: [{ ...emptySection('a'), lanes: { ...emptySection('a').lanes, kick: '1' } }],
+    };
+    const song = importedSong(now, 'x'.repeat(80), 'id', {
+      bpm: 180,
+      beatsPerBar: 6,
+      beatUnit: 8,
+      drums,
+    });
+    expect([song.bpm, song.beatsPerBar, song.beatUnit, song.swing]).toEqual([180, 6, 8, 50]);
+    expect(song.levels).toHaveLength(6);
+    expect(song.polyrhythm.enabled).toBe(false);
+    expect(song.name).toHaveLength(60);
+    expect(song.drums).toEqual(drums);
   });
 });

@@ -4,7 +4,7 @@
 
 Drop a drum MIDI file in and hear it with the app's sounds, editable on the grid.
 
-## Design (proposed, waiting for the owner)
+## Design (approved by the owner)
 
 - "Open MIDI file" in the Rhythms menu.
 - Each file becomes a new song named after the file, so nothing existing is overwritten.

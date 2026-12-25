@@ -1,5 +1,5 @@
 import { type Drums, sanitizeDrums } from './drums';
-import { type Settings, sanitizeSettings } from './settings';
+import { accentProfile, type Settings, sanitizeSettings } from './settings';
 
 export const SONGS_KEY = 'metronome.songs.v1';
 export const MAX_SONGS = 100;
@@ -47,6 +47,26 @@ export function captureSong(s: Settings, name: string, id: string): Song {
     loopCount: s.loopCount,
     polyrhythm: { enabled, a, b, levelsA: [...levelsA], levelsB: [...levelsB] },
   };
+}
+
+/** A new song for a drum part read from a file, in the file's tempo and signature. */
+export function importedSong(
+  current: Settings,
+  name: string,
+  id: string,
+  part: Pick<Song, 'bpm' | 'beatsPerBar' | 'beatUnit'> & { drums: Drums },
+): Song {
+  const { bpm, beatsPerBar, beatUnit, drums } = part;
+  const settings: Settings = {
+    ...current,
+    bpm,
+    beatsPerBar,
+    beatUnit,
+    swing: 50,
+    levels: accentProfile(beatsPerBar, beatUnit),
+    polyrhythm: { ...current.polyrhythm, enabled: false },
+  };
+  return { ...captureSong(sanitizeSettings(settings), name, id), drums };
 }
 
 export function songPatch(song: Song, current: Settings): Partial<Settings> {

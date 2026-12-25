@@ -32,6 +32,7 @@ import {
   stepValue,
   tapBeat,
 } from '../state/drums';
+import { type MidiDrums, MidiError, midiDrums } from '../state/midiImport';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
 import { mountDeleteConfirm } from './deleteConfirm';
@@ -41,6 +42,8 @@ import type { PreviewSound } from './soundPreview';
 
 /** Rows from top to bottom: as on a drum machine, cymbals above and kick at the bottom. */
 const ROWS: readonly Lane[] = [...LANES].reverse();
+/** Far above any drum part; a bigger file is not one. */
+const MAX_MIDI_BYTES = 1_000_000;
 /** Time for the last hits to ring out before the transport stops after the song's end. */
 const TAIL_SECONDS = 0.4;
 
@@ -96,6 +99,7 @@ export function mountDrumEditor({
   library: soundLibrary,
   sounds,
   previewSound,
+  addSong,
 }: {
   store: Store<Settings>;
   engine: AudioEngine;
@@ -106,6 +110,8 @@ export function mountDrumEditor({
   library: SoundLibrary;
   sounds: SoundStore;
   previewSound: PreviewSound;
+  /** Makes a song of an imported drum part and opens it here; false when there is no room. */
+  addSong: (name: string, part: MidiDrums) => boolean;
 }): DrumEditor {
   const dialog = byId<HTMLDialogElement>('drumDialog');
   const title = byId('drumTitle');
@@ -293,6 +299,27 @@ export function mountDrumEditor({
     showLibrary(false);
     loadKit();
     changed();
+    render();
+  };
+
+  const importFile = async (file: File): Promise<void> => {
+    showLibrary(false);
+    let part: MidiDrums;
+    try {
+      if (file.size > MAX_MIDI_BYTES) throw new MidiError('invalid');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      part = midiDrums(bytes, (n) => format('drums.section', { n }));
+    } catch (error) {
+      const empty = error instanceof MidiError && error.reason === 'noDrums';
+      toast(t(empty ? 'drums.midiNoDrums' : 'drums.midiInvalid'));
+      return;
+    }
+    const name = file.name.replace(/\.midi?$/i, '').trim() || 'MIDI';
+    if (!addSong(name, part)) return;
+    const notes = [format('drums.midiDone', { name })];
+    if (part.skippedNotes) notes.push(format('drums.midiSkipped', { n: part.skippedNotes }));
+    if (part.droppedBars) notes.push(format('drums.midiDropped', { n: part.droppedBars }));
+    toast(notes.join(' '));
   };
 
   const showDialog = (): void => {
@@ -570,6 +597,14 @@ export function mountDrumEditor({
   });
   clearButton.addEventListener('blur', () => armClear(false));
   libraryButton.addEventListener('click', () => showLibrary(Boolean(library.hidden)));
+  const fileInput = byId<HTMLInputElement>('drumMidiInput');
+  byId('drumMidiBtn').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    // Cleared so picking the same file again is noticed.
+    fileInput.value = '';
+    if (file) void importFile(file);
+  });
   byId('drumLoopSaveBtn').addEventListener('click', () => {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const next = putLoop(loops, section(), barSteps(), id);

@@ -4,6 +4,7 @@ import type { Settings } from '../state/settings';
 import { decodeShare, encodeShare } from '../state/shareLink';
 import {
   captureSong,
+  importedSong,
   loadBook,
   MAX_SONGS,
   moveSong,
@@ -22,6 +23,11 @@ import type { Toast } from './toast';
 const WEB_APP_URL = 'https://metronome-delta-gold.vercel.app/';
 
 export interface Songs {
+  /** Adds a song for an imported drum part and loads it; null when the list is full. */
+  addImported(
+    name: string,
+    part: Parameters<typeof importedSong>[3],
+  ): { name: string; drums: Drums | undefined; save: (drums: Drums) => void } | null;
   currentName(): string | undefined;
   /** The loaded song's drums, and how to save them. With no song loaded, saving makes one. */
   currentDrums(): {
@@ -267,6 +273,16 @@ export function mountSongs({
   });
   offerShared();
   return {
+    addImported: (name, part) => {
+      if (book.songs.length >= MAX_SONGS) {
+        toast(t('songs.full'));
+        return null;
+      }
+      const song = importedSong(store.get(), name, newId(), part);
+      commit({ ...book, songs: [...book.songs, song] });
+      load(song);
+      return { name: song.name, drums: song.drums, save: saveDrums(song.id) };
+    },
     currentName: () => current()?.name,
     currentDrums: () => {
       const song = current();
