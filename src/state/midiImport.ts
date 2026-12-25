@@ -151,38 +151,19 @@ function parse(bytes: Uint8Array): Parsed {
   };
 }
 
-/** The file's drum part on our grid: a section per bar, equal neighbouring bars joined. */
-export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string): MidiDrums {
-  const { ticksPerQuarter, quarterBpm, signature, notes } = parse(bytes);
-  const onDrums = notes.filter((n) => n.channel === DRUM_CHANNEL);
-  // Without the drum channel the file may as well be a melody: take it only if nearly all of it
-  // is drum notes, with a kick or a snare among them.
-  const drumNote = (lanes: readonly Lane[]) => (n: Note) =>
-    lanes.some((l) => LANE_NOTES[l].includes(n.note));
-  const looksLikeDrums =
-    notes.filter(drumNote(LANES)).length >= notes.length * 0.8 &&
-    notes.some(drumNote(['kick', 'snare']));
-  const used = onDrums.length ? onDrums : looksLikeDrums ? notes : [];
+/** A drum hit on the grid: the sixteenth counted from the start, and 1 normal, 2 accent, 3 ghost. */
+export interface GridHit {
+  step: number;
+  lane: Lane;
+  value: number;
+}
 
-  const unit = BEAT_UNITS.find((u) => u === signature.unit);
-  const fits = unit !== undefined && signature.beats >= 1 && signature.beats <= MAX_BEATS;
-  const beatUnit: BeatUnit = fits ? unit : 4;
-  const beatsPerBar = fits ? signature.beats : 4;
-  const perBar = stepsPerBar(beatsPerBar, beatUnit);
-
-  const hits: { step: number; lane: Lane; value: number }[] = [];
-  let skippedNotes = 0;
-  for (const { tick, note, velocity } of used) {
-    const lane = LANES.find((l) => LANE_NOTES[l].includes(note));
-    if (!lane) {
-      skippedNotes++;
-      continue;
-    }
-    const value = velocity >= ACCENT_VELOCITY ? 2 : velocity < GHOST_BELOW ? 3 : 1;
-    hits.push({ step: Math.round(tick / (ticksPerQuarter / 4)), lane, value });
-  }
-  if (!hits.length) throw new MidiError('noDrums');
-
+/** A section per bar from the first hit to the last, equal neighbouring bars joined. */
+export function sectionsFromHits(
+  hits: readonly GridHit[],
+  perBar: number,
+  sectionName: (n: number) => string,
+): { sections: DrumSection[]; droppedBars: number } {
   const bars = new Map<number, Record<Lane, number[]>>();
   let firstBar = Number.POSITIVE_INFINITY;
   let lastBar = 0;
@@ -223,6 +204,41 @@ export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string)
       break;
     }
   }
+  return { sections, droppedBars };
+}
+
+/** The file's drum part on our grid: a section per bar, equal neighbouring bars joined. */
+export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string): MidiDrums {
+  const { ticksPerQuarter, quarterBpm, signature, notes } = parse(bytes);
+  const onDrums = notes.filter((n) => n.channel === DRUM_CHANNEL);
+  // Without the drum channel the file may as well be a melody: take it only if nearly all of it
+  // is drum notes, with a kick or a snare among them.
+  const drumNote = (lanes: readonly Lane[]) => (n: Note) =>
+    lanes.some((l) => LANE_NOTES[l].includes(n.note));
+  const looksLikeDrums =
+    notes.filter(drumNote(LANES)).length >= notes.length * 0.8 &&
+    notes.some(drumNote(['kick', 'snare']));
+  const used = onDrums.length ? onDrums : looksLikeDrums ? notes : [];
+
+  const unit = BEAT_UNITS.find((u) => u === signature.unit);
+  const fits = unit !== undefined && signature.beats >= 1 && signature.beats <= MAX_BEATS;
+  const beatUnit: BeatUnit = fits ? unit : 4;
+  const beatsPerBar = fits ? signature.beats : 4;
+  const perBar = stepsPerBar(beatsPerBar, beatUnit);
+
+  const hits: GridHit[] = [];
+  let skippedNotes = 0;
+  for (const { tick, note, velocity } of used) {
+    const lane = LANES.find((l) => LANE_NOTES[l].includes(note));
+    if (!lane) {
+      skippedNotes++;
+      continue;
+    }
+    const value = velocity >= ACCENT_VELOCITY ? 2 : velocity < GHOST_BELOW ? 3 : 1;
+    hits.push({ step: Math.round(tick / (ticksPerQuarter / 4)), lane, value });
+  }
+  if (!hits.length) throw new MidiError('noDrums');
+  const { sections, droppedBars } = sectionsFromHits(hits, perBar, sectionName);
 
   return {
     // The app counts tempo in beats of the signature; MIDI counts it in quarters.

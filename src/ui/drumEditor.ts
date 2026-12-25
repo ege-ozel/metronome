@@ -3,6 +3,7 @@ import { type DrumHit, drumHits } from '../engine/drumPlayer';
 import type { BeatEvent } from '../engine/scheduler';
 import { clampBpm, swungPosition } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
+import { DetectError, detectDrums } from '../sounds/drumDetect';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
@@ -44,6 +45,8 @@ import type { PreviewSound } from './soundPreview';
 const ROWS: readonly Lane[] = [...LANES].reverse();
 /** Far above any drum part; a bigger file is not one. */
 const MAX_MIDI_BYTES = 1_000_000;
+/** A minute of uncompressed stereo is about 17 MB. */
+const MAX_AUDIO_BYTES = 30_000_000;
 /** Time for the last hits to ring out before the transport stops after the song's end. */
 const TAIL_SECONDS = 0.4;
 
@@ -302,6 +305,46 @@ export function mountDrumEditor({
     render();
   };
 
+  /** Says what was made of a file, once it is a song. */
+  const addImported = (file: File, part: MidiDrums, done: string): void => {
+    const name = file.name.replace(/\.[^.]+$/, '').trim() || 'Drums';
+    if (!addSong(name, part)) return;
+    const notes = [format(done, { name, bpm: part.bpm })];
+    if (part.skippedNotes) notes.push(format('drums.midiSkipped', { n: part.skippedNotes }));
+    if (part.droppedBars) notes.push(format('drums.midiDropped', { n: part.droppedBars }));
+    toast(notes.join(' '));
+  };
+
+  const detectFile = async (file: File): Promise<void> => {
+    showLibrary(false);
+    toast(t('drums.audioWorking'));
+    let part: MidiDrums;
+    try {
+      if (file.size > MAX_AUDIO_BYTES) throw new DetectError('tooLong');
+      const audio = await engine.ctx.decodeAudioData(await file.arrayBuffer());
+      const mono = new Float32Array(audio.length);
+      for (let c = 0; c < audio.numberOfChannels; c++) {
+        const channel = audio.getChannelData(c);
+        for (let i = 0; i < mono.length; i++) {
+          mono[i] = (mono[i] as number) + (channel[i] as number) / audio.numberOfChannels;
+        }
+      }
+      // Let the message above reach the screen before the work blocks it.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      part = detectDrums(mono, audio.sampleRate, file.name, (n) => format('drums.section', { n }));
+    } catch (error) {
+      const reason = error instanceof DetectError ? error.reason : 'invalid';
+      const messages = {
+        invalid: 'drums.audioInvalid',
+        noDrums: 'drums.audioNoDrums',
+        tooLong: 'drums.audioTooLong',
+      } as const;
+      toast(t(messages[reason]));
+      return;
+    }
+    addImported(file, part, 'drums.audioDone');
+  };
+
   const importFile = async (file: File): Promise<void> => {
     showLibrary(false);
     let part: MidiDrums;
@@ -314,12 +357,7 @@ export function mountDrumEditor({
       toast(t(empty ? 'drums.midiNoDrums' : 'drums.midiInvalid'));
       return;
     }
-    const name = file.name.replace(/\.midi?$/i, '').trim() || 'MIDI';
-    if (!addSong(name, part)) return;
-    const notes = [format('drums.midiDone', { name })];
-    if (part.skippedNotes) notes.push(format('drums.midiSkipped', { n: part.skippedNotes }));
-    if (part.droppedBars) notes.push(format('drums.midiDropped', { n: part.droppedBars }));
-    toast(notes.join(' '));
+    addImported(file, part, 'drums.midiDone');
   };
 
   const showDialog = (): void => {
@@ -597,14 +635,19 @@ export function mountDrumEditor({
   });
   clearButton.addEventListener('blur', () => armClear(false));
   libraryButton.addEventListener('click', () => showLibrary(Boolean(library.hidden)));
-  const fileInput = byId<HTMLInputElement>('drumMidiInput');
-  byId('drumMidiBtn').addEventListener('click', () => fileInput.click());
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    // Cleared so picking the same file again is noticed.
-    fileInput.value = '';
-    if (file) void importFile(file);
-  });
+  for (const [button, input, read] of [
+    ['drumMidiBtn', 'drumMidiInput', importFile],
+    ['drumAudioBtn', 'drumAudioInput', detectFile],
+  ] as const) {
+    const fileInput = byId<HTMLInputElement>(input);
+    byId(button).addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      // Cleared so picking the same file again is noticed.
+      fileInput.value = '';
+      if (file) void read(file);
+    });
+  }
   byId('drumLoopSaveBtn').addEventListener('click', () => {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const next = putLoop(loops, section(), barSteps(), id);
