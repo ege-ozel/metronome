@@ -122,6 +122,14 @@ describe('MIDI drums', () => {
     expect(read([hit(1, 38, 90, 0)]).drums.sections[0]?.lanes.snare).toBe('01');
   });
 
+  it('does not take a melody for drums', () => {
+    // No drum channel: low notes that happen to be toms and hats, then mostly high notes.
+    expect(() => read([hit(0, 43, 90, 0), hit(1, 46, 90, 0)])).toThrow('noDrums');
+    expect(() => read([hit(0, 36, 90, 0), hit(1, 64, 90, 0), hit(2, 67, 90, 0)])).toThrow(
+      'noDrums',
+    );
+  });
+
   it('follows running status and skips sysex and controllers', () => {
     const song = read([
       [0, 0xf0, 2, 0x7e, 0xf7],

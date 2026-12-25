@@ -155,7 +155,14 @@ function parse(bytes: Uint8Array): Parsed {
 export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string): MidiDrums {
   const { ticksPerQuarter, quarterBpm, signature, notes } = parse(bytes);
   const onDrums = notes.filter((n) => n.channel === DRUM_CHANNEL);
-  const used = onDrums.length ? onDrums : notes;
+  // Without the drum channel the file may as well be a melody: take it only if nearly all of it
+  // is drum notes, with a kick or a snare among them.
+  const drumNote = (lanes: readonly Lane[]) => (n: Note) =>
+    lanes.some((l) => LANE_NOTES[l].includes(n.note));
+  const looksLikeDrums =
+    notes.filter(drumNote(LANES)).length >= notes.length * 0.8 &&
+    notes.some(drumNote(['kick', 'snare']));
+  const used = onDrums.length ? onDrums : looksLikeDrums ? notes : [];
 
   const unit = BEAT_UNITS.find((u) => u === signature.unit);
   const fits = unit !== undefined && signature.beats >= 1 && signature.beats <= MAX_BEATS;
