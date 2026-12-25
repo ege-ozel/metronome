@@ -1,7 +1,16 @@
 import type { DrumSection, Lane } from '../state/drums';
 import { edgeAt, edgeGlow, figureAt, hitSteps, type Point, slotAt } from './drumGeometry';
 
-export const RING_STYLES = ['triangle', 'edge', 'spoke', 'clock', 'slices', 'rows'] as const;
+export const RING_STYLES = [
+  'triangle',
+  'edge',
+  'spoke',
+  'clock',
+  'slices',
+  'rows',
+  'ringTriangle',
+  'ringEdge',
+] as const;
 export type RingStyle = (typeof RING_STYLES)[number];
 
 export interface RingFrame {
@@ -26,6 +35,10 @@ export interface RingFrame {
   muted: string;
 }
 
+/** The two views with a coloured circle on each side of every drum's ring. */
+const isRinged = (style: RingStyle): boolean => style === 'ringTriangle' || style === 'ringEdge';
+/** Rings in those views; the two hats share the outer one. */
+const RINGS = 5;
 /** How far out each drum's figure sits, innermost first. */
 const RING: Record<Lane, number> = { kick: 0, snare: 1, tom: 2, clap: 3, hat: 4, openHat: 5 };
 const DARK: Record<Lane, string> = {
@@ -60,14 +73,18 @@ function trace(ctx: CanvasRenderingContext2D, points: readonly Point[], close: b
 /** Where everything sits on a stage of this size, and each drum's dots in the shown bar. */
 function layout(
   { width, height }: { width: number; height: number },
-  { section, bar, stepsPerBar: steps }: Pick<RingFrame, 'section' | 'bar' | 'stepsPerBar'>,
+  frame: Pick<RingFrame, 'section' | 'bar' | 'stepsPerBar' | 'style'>,
 ) {
+  const { section, bar, stepsPerBar: steps } = frame;
   const cx = width / 2;
   const cy = height / 2;
   const outer = Math.min(width, height) / 2 - 8;
   const inner = outer * 0.36;
   const band = (outer - inner) / RING.openHat;
-  const radius = (lane: Lane): number => inner + RING[lane] * band;
+  const radius = (lane: Lane): number =>
+    isRinged(frame.style)
+      ? inner + (Math.min(RING[lane], RINGS - 1) + 0.5) * band
+      : inner + RING[lane] * band;
   const at = (lane: Lane, step: number): Point => {
     const angle = (step / steps) * Math.PI * 2 - Math.PI / 2;
     return [cx + radius(lane) * Math.cos(angle), cy + radius(lane) * Math.sin(angle)];
@@ -241,13 +258,32 @@ export function drawDrumRings(
   // the top and brighter.
   const sounding = lanes.filter((l) => l.hits.length > 0);
   const sliced = frame.style === 'slices';
+  const ringed = isRinged(frame.style);
   const rim =
-    sounding.length > 0 && !sliced ? Math.max(...sounding.map((l) => radius(l.lane))) : outer;
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = rgba(colors.hat, 0.35);
-  ctx.beginPath();
-  ctx.arc(cx, cy, rim, 0, Math.PI * 2);
-  ctx.stroke();
+    sounding.length > 0 && !sliced && !ringed
+      ? Math.max(...sounding.map((l) => radius(l.lane)))
+      : outer;
+  if (ringed) {
+    // The borders of every ring; the ring of a drum hitting right now lights up in its colour.
+    for (let k = 0; k <= RINGS; k++) {
+      const hitting = lanes.find((l) => {
+        const ring = Math.min(RING[l.lane], RINGS - 1);
+        return (ring === k || ring === k - 1) && l.hits.some((h) => h.step === playing);
+      });
+      ctx.beginPath();
+      ctx.arc(cx, cy, inner + k * ((outer - inner) / RINGS), 0, Math.PI * 2);
+      ctx.lineWidth = hitting ? 2 : 1;
+      ctx.strokeStyle = hitting ? rgba(colors[hitting.lane], 0.7) : rgba(colors.hat, 0.16);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+  } else {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(colors.hat, 0.35);
+    ctx.beginPath();
+    ctx.arc(cx, cy, rim, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   for (let beat = 0; beat < frame.beatsPerBar; beat++) {
     const angle = (beat / frame.beatsPerBar) * Math.PI * 2 - Math.PI / 2;
     ctx.strokeStyle = rgba(colors.hat, beat === 0 ? 0.45 : 0.18);
@@ -296,7 +332,7 @@ export function drawDrumRings(
     ctx.globalAlpha = focus && focus.lane !== lane ? 0.18 : 1;
     // The open hat is dashed, so it is not taken for the closed one.
     ctx.setLineDash(lane === 'openHat' ? [5 * unit, 4 * unit] : []);
-    if (frame.style === 'edge') {
+    if (frame.style === 'edge' || frame.style === 'ringEdge') {
       trace(ctx, points, true);
       ctx.lineWidth = 9 * unit;
       ctx.strokeStyle = rgba(color, 0.13);
@@ -334,7 +370,7 @@ export function drawDrumRings(
       const to = at(lane, edge.to.step);
       ctx.shadowColor = color;
       ctx.shadowBlur = 15 * unit * glow;
-      if (frame.style === 'triangle') {
+      if (frame.style === 'triangle' || frame.style === 'ringTriangle') {
         trace(ctx, [[cx, cy], from, to], true);
         ctx.fillStyle = rgba(color, 0.42 * glow);
         ctx.fill();
