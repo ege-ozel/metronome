@@ -34,6 +34,8 @@ export interface RingFrame {
   light: boolean;
   ink: string;
   muted: string;
+  /** The theme's colour, for the lines that belong to no drum. A six-digit hex. */
+  accent: string;
 }
 
 /** The two views with a coloured circle on each side of every drum's ring. */
@@ -205,7 +207,7 @@ function drawRows(
   ctx.lineWidth = 1;
   for (let beat = 1; beat < frame.beatsPerBar; beat++) {
     const x = left + (beat / frame.beatsPerBar) * (right - left);
-    ctx.strokeStyle = rgba(colors.hat, 0.4);
+    ctx.strokeStyle = rgba(frame.accent, 0.4);
     trace(
       ctx,
       [
@@ -292,7 +294,7 @@ function drawGapSlices(
   ctx.clearRect(0, 0, size.width, size.height);
   if (playing !== null && !frame.reducedMotion) {
     sector(start - 3 * unit, outer + 3 * unit, playing, 0.5);
-    ctx.fillStyle = rgba(frame.light ? colors.hat : '#ffffff', 0.09);
+    ctx.fillStyle = rgba(frame.light ? frame.accent : '#ffffff', 0.09);
     ctx.fill();
   }
   for (const { lane, hits } of lanes) {
@@ -371,7 +373,7 @@ export function drawDrumRings(
       ctx.beginPath();
       ctx.arc(cx, cy, inner + k * ((outer - inner) / RINGS), 0, Math.PI * 2);
       ctx.lineWidth = hitting ? 2 : 1;
-      ctx.strokeStyle = hitting ? rgba(colors[hitting.lane], 0.7) : rgba(colors.hat, 0.16);
+      ctx.strokeStyle = hitting ? rgba(colors[hitting.lane], 0.7) : rgba(frame.accent, 0.16);
       ctx.stroke();
     }
     ctx.lineWidth = 1;
@@ -380,7 +382,7 @@ export function drawDrumRings(
     // so of two on one step the lower drum wins.
     const hitting = [...lanes].reverse().find((l) => l.hits.some((h) => h.step === playing));
     ctx.lineWidth = hitting ? 2.5 : 1;
-    ctx.strokeStyle = hitting ? rgba(colors[hitting.lane], 0.9) : rgba(colors.hat, 0.35);
+    ctx.strokeStyle = hitting ? rgba(colors[hitting.lane], 0.9) : rgba(frame.accent, 0.35);
     ctx.shadowColor = hitting ? colors[hitting.lane] : 'transparent';
     ctx.shadowBlur = hitting ? 12 * unit : 0;
     ctx.beginPath();
@@ -391,7 +393,7 @@ export function drawDrumRings(
   }
   for (let beat = 0; beat < frame.beatsPerBar; beat++) {
     const angle = (beat / frame.beatsPerBar) * Math.PI * 2 - Math.PI / 2;
-    ctx.strokeStyle = rgba(colors.hat, beat === 0 ? 0.45 : 0.18);
+    ctx.strokeStyle = rgba(frame.accent, beat === 0 ? 0.45 : 0.18);
     trace(
       ctx,
       [
@@ -436,7 +438,7 @@ export function drawDrumRings(
   if (frame.style === 'clock') {
     const widest = sounding.find((l) => radius(l.lane) === rim);
     for (const point of widest?.points ?? []) {
-      ctx.strokeStyle = rgba(colors[(widest as (typeof sounding)[number]).lane], 0.4);
+      ctx.strokeStyle = rgba(frame.accent, 0.4);
       trace(ctx, [[cx, cy], point], false);
       ctx.stroke();
     }

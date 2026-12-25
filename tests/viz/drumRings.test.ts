@@ -25,6 +25,7 @@ function frame(style: RingStyle, position: number | null = null): RingFrame {
     light: false,
     ink: '#fff',
     muted: '#888',
+    accent: '#58a6ff',
   };
 }
 
@@ -121,7 +122,7 @@ it('slices the clock from the centre to each dot of the outermost drum', () => {
     },
   }) as unknown as CanvasRenderingContext2D;
   drawDrumRings(ctx, size, drawn);
-  const hat = colours.filter((c) => c === 'rgba(95,208,168,0.4)');
+  const hat = colours.filter((c) => c === 'rgba(88,166,255,0.4)');
   expect(hat).toHaveLength(4);
   expect(colours.filter((c) => c.startsWith('rgba(255,123,114'))).toHaveLength(0);
 });
@@ -141,7 +142,8 @@ describe.each(['triangle', 'edge', 'spoke', 'clock', 'slices'] as const)(
     });
 
     it('is quiet between hits', () => {
-      expect(rim(1.5)).toBe('rgba(95,208,168,0.35)');
+      // The theme's colour, not a drum's.
+      expect(rim(1.5)).toBe('rgba(88,166,255,0.35)');
     });
   },
 );

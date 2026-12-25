@@ -108,6 +108,7 @@ export function mountDrumStage({
       light,
       ink: css.color,
       muted: css.getPropertyValue('--muted').trim() || css.color,
+      accent: css.getPropertyValue('--accent-color').trim(),
     });
   };
 
