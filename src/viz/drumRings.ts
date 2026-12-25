@@ -376,11 +376,18 @@ export function drawDrumRings(
     }
     ctx.lineWidth = 1;
   } else {
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = rgba(colors.hat, 0.35);
+    // The circle takes the colour of the drum hitting right now; DRAW_ORDER ends with the kick,
+    // so of two on one step the lower drum wins.
+    const hitting = [...lanes].reverse().find((l) => l.hits.some((h) => h.step === playing));
+    ctx.lineWidth = hitting ? 2.5 : 1;
+    ctx.strokeStyle = hitting ? rgba(colors[hitting.lane], 0.9) : rgba(colors.hat, 0.35);
+    ctx.shadowColor = hitting ? colors[hitting.lane] : 'transparent';
+    ctx.shadowBlur = hitting ? 12 * unit : 0;
     ctx.beginPath();
     ctx.arc(cx, cy, rim, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
   }
   for (let beat = 0; beat < frame.beatsPerBar; beat++) {
     const angle = (beat / frame.beatsPerBar) * Math.PI * 2 - Math.PI / 2;

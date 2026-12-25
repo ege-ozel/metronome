@@ -125,3 +125,23 @@ it('slices the clock from the centre to each dot of the outermost drum', () => {
   expect(hat).toHaveLength(4);
   expect(colours.filter((c) => c.startsWith('rgba(255,123,114'))).toHaveLength(0);
 });
+
+describe.each(['triangle', 'edge', 'spoke', 'clock', 'slices'] as const)(
+  'the circle of the %s view',
+  (style) => {
+    const rim = (position: number) => {
+      const drawn = frame(style, position);
+      drawn.section.lanes.hat = '1010101010101010';
+      return circles(drawn)[0]?.colour;
+    };
+
+    it('takes the colour of the drum being hit, the kick before the hat', () => {
+      expect(rim(0.2)).toBe('rgba(255,123,114,0.9)');
+      expect(rim(2.2)).toBe('rgba(95,208,168,0.9)');
+    });
+
+    it('is quiet between hits', () => {
+      expect(rim(1.5)).toBe('rgba(95,208,168,0.35)');
+    });
+  },
+);
