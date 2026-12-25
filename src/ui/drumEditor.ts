@@ -18,6 +18,8 @@ import {
   type Drums,
   emptySection,
   hasHits,
+  type KitId,
+  kitOf,
   LANES,
   type Lane,
   laneSound,
@@ -26,6 +28,7 @@ import {
   MAX_REPEAT,
   MAX_SECTION_NAME,
   MAX_SECTIONS,
+  setKit,
   setLaneName,
   setLaneSound,
   songBarOf,
@@ -134,6 +137,16 @@ export function mountDrumEditor({
   const libraryButton = byId<HTMLButtonElement>('drumLoopAddBtn');
   const exampleList = byId('drumExampleList');
   const beatRow = byId('drumBeats');
+  const kitButtons = [...byId('drumKits').querySelectorAll<HTMLButtonElement>('button')];
+  for (const button of kitButtons) {
+    button.addEventListener('click', () => {
+      setKit(drums, button.dataset.kit as KitId);
+      save(drums);
+      loadKit();
+      render();
+      changed();
+    });
+  }
   // Read once: the source button swaps its icon while it asks for confirmation.
   const trashIcon = byId('drumDeleteBtn').innerHTML;
   let loops = loadLoops(storage);
@@ -450,6 +463,10 @@ export function mountDrumEditor({
     barSwitch.hidden = current.bars === 1;
     for (const button of barSwitch.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(Number(button.dataset.bar) === shownBar));
+    }
+    const playing = kitOf(drums);
+    for (const button of kitButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.kit === playing));
     }
     loopButton.setAttribute('aria-pressed', String(loop));
     repeatSongButton.setAttribute('aria-pressed', String(repeatSong));

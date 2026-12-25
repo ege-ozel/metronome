@@ -597,6 +597,14 @@
         <button type="button" id="drumClearBtn" class="chip" data-i18n="drums.clear">Reset</button>
       </div>
       <div class="drum-row drum-beat-row">
+        <span class="sub-label" data-i18n="drums.kit">Kit</span>
+        <span id="drumKits" class="drum-beats">
+          <button type="button" class="chip" data-kit="808" aria-pressed="true">808</button>
+          <button type="button" class="chip" data-kit="909" aria-pressed="false">909</button>
+          <button type="button" class="chip" data-kit="acoustic" aria-pressed="false" data-i18n="drums.kitAcoustic">Acoustic</button>
+        </span>
+      </div>
+      <div class="drum-row drum-beat-row">
         <span class="sub-label" data-i18n="drums.loopBeats">Loop beats</span>
         <span id="drumBeats" class="drum-beats"></span>
       </div>

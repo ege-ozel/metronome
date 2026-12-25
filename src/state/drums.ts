@@ -34,6 +34,31 @@ export const DEFAULT_DRUM_SOUNDS: Record<Lane, string> = {
   clap: 'builtin:synth_tr808-clap',
 };
 const MAX_SOUND_ID = 80;
+
+export type KitId = '808' | '909' | 'acoustic';
+
+/** Ready-made sets of sounds. A kit is only a way to pick six at once: what a song stores is
+ *  still each drum's sound. */
+export const DRUM_KITS: Record<KitId, Record<Lane, string>> = {
+  '808': DEFAULT_DRUM_SOUNDS,
+  '909': {
+    kick: 'builtin:synth_tr909-kick',
+    snare: 'builtin:synth_tr909-snare',
+    hat: 'builtin:synth_tr909-hat-closed',
+    openHat: 'builtin:synth_tr909-hat-open',
+    tom: 'builtin:synth_tr909-tom-mid',
+    clap: 'builtin:synth_tr909-clap',
+  },
+  acoustic: {
+    kick: 'builtin:vcsl_BDrumNew_hit_v5_rr1_Sum',
+    snare: 'builtin:vcsl_Snare2_HitSN_v5_rr1_Mid',
+    hat: 'builtin:vcsl_HiHat_Close_rr1_Mid',
+    // No acoustic open hat ships yet.
+    openHat: DEFAULT_DRUM_SOUNDS.openHat,
+    tom: 'builtin:vcsl_TomH_HitS_v3_rr1_Mid',
+    clap: 'builtin:vcsl_Clap_rr1',
+  },
+};
 export const MAX_LANE_NAME = 14;
 
 export function laneSound(drums: Drums, lane: Lane): string {
@@ -45,6 +70,18 @@ export function setLaneSound(drums: Drums, lane: Lane, id: string): void {
   if (id === DEFAULT_DRUM_SOUNDS[lane]) delete sounds[lane];
   if (Object.keys(sounds).length > 0) drums.sounds = sounds;
   else delete drums.sounds;
+}
+
+/** The kit every drum's sound comes from, or null once one is changed by hand. */
+export function kitOf(drums: Drums): KitId | null {
+  const found = Object.entries(DRUM_KITS).find(([, kit]) =>
+    LANES.every((lane) => laneSound(drums, lane) === kit[lane]),
+  );
+  return (found?.[0] as KitId | undefined) ?? null;
+}
+
+export function setKit(drums: Drums, id: KitId): void {
+  for (const lane of LANES) setLaneSound(drums, lane, DRUM_KITS[id][lane]);
 }
 
 export function setLaneName(drums: Drums, lane: Lane, name: string): void {

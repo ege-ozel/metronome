@@ -192,7 +192,15 @@ export const BUILTIN_SOUNDS: Record<string, BuiltinSound> = {
   'builtin:synth_tr808-rimshot': fileSound('808 Rimshot', 'synth_tr808-rimshot', 'drumMachine'),
   'builtin:synth_tr808-snare': fileSound('808 Snare', 'synth_tr808-snare', 'drumMachine'),
   'builtin:synth_tr808-tom-mid': fileSound('808 Tom Mid', 'synth_tr808-tom-mid', 'drumMachine'),
+  'builtin:synth_tr909-clap': fileSound('909 Clap', 'synth_tr909-clap', 'drumMachine'),
+  'builtin:synth_tr909-hat-closed': fileSound(
+    '909 Hat Closed',
+    'synth_tr909-hat-closed',
+    'drumMachine',
+  ),
+  'builtin:synth_tr909-hat-open': fileSound('909 Hat Open', 'synth_tr909-hat-open', 'drumMachine'),
   'builtin:synth_tr909-kick': fileSound('909 Kick', 'synth_tr909-kick', 'drumMachine'),
+  'builtin:synth_tr909-tom-mid': fileSound('909 Tom Mid', 'synth_tr909-tom-mid', 'drumMachine'),
   'builtin:synth_tr909-snare': fileSound('909 Snare', 'synth_tr909-snare', 'drumMachine'),
 };
 
