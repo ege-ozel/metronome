@@ -3487,6 +3487,12 @@ html.depth-25d .knob {
   margin-bottom: 10px;
 }
 
+/* The hint under the grid belongs to neither the squares nor the buttons below. */
+.drum-sheet p.drum-hint {
+  margin: 8px 0 12px;
+  padding: 0;
+}
+
 .drum-row input {
   flex: 1 1 120px;
   min-width: 0;
@@ -3588,6 +3594,21 @@ html.depth-25d .knob {
   padding: 8px 10px;
   background: var(--panel);
   box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+/* The three ways to add a rhythm, one under the other, apart from the lists below. */
+#drumLibrary > .chip {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+}
+#drumLibrary > .sub-label {
+  margin: 0;
+  padding: 10px 2px 6px;
+}
+#drumLibrary > p.sub-label:not(#drumLibraryEmpty) {
+  border-top: 1px solid var(--accent-glow);
+  margin-top: 4px;
 }
 
 .drum-beat-row,
