@@ -76,3 +76,34 @@ describe.each(['ringTriangle', 'ringEdge'] as const)('the %s view', (style) => {
 it.each(['triangle', 'edge', 'spoke'] as const)('keeps a single circle on the %s view', (style) => {
   expect(circles(frame(style))).toHaveLength(1);
 });
+
+describe('the segmented slices view', () => {
+  /** How many shapes get filled. */
+  function fills(drawn: RingFrame): number {
+    let count = 0;
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, key: string) => {
+        if (key in target) return target[key];
+        if (key === 'fill') return () => count++;
+        return () => ({ width: 0 });
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    drawDrumRings(ctx, size, drawn);
+    return count;
+  }
+
+  it('draws the hits only, leaving the other steps open', () => {
+    expect(fills(frame('gapSlices'))).toBe(2);
+  });
+
+  it('adds a wedge over the step being played', () => {
+    expect(fills(frame('gapSlices', 3.5))).toBe(3);
+  });
+
+  it('knows the drum by its band', () => {
+    const inner = 180 * 0.36;
+    const start = inner * 0.7;
+    const middleOfKick = start + (180 - start) / 6 / 2;
+    expect(laneAt(size, frame('gapSlices'), [188, 188 - middleOfKick])).toBe('kick');
+  });
+});

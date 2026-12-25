@@ -10,6 +10,7 @@ export const RING_STYLES = [
   'rows',
   'ringTriangle',
   'ringEdge',
+  'gapSlices',
 ] as const;
 export type RingStyle = (typeof RING_STYLES)[number];
 
@@ -131,7 +132,7 @@ export function laneAt(
     const row = slotAt(point[1], top, rowHeight, ROW_ORDER.length);
     return row === null ? null : (ROW_ORDER[row] as Lane);
   }
-  if (frame.style === 'slices') {
+  if (frame.style === 'slices' || frame.style === 'gapSlices') {
     const { start, size: width } = bands(placed);
     const band = slotAt(Math.hypot(point[0] - cx, point[1] - cy), start, width, DRAW_ORDER.length);
     return sounding.find((l) => BAND[l.lane] === band)?.lane ?? null;
@@ -235,6 +236,96 @@ function drawRows(
   if (focus) drawName(ctx, size.width, unit, colors[focus.lane], focus);
 }
 
+/** The text in the middle and the name of the drum pointed at. */
+function drawCentre(
+  ctx: CanvasRenderingContext2D,
+  frame: RingFrame,
+  { cx, cy, outer, inner }: { cx: number; cy: number; outer: number; inner: number },
+): void {
+  const unit = outer / 160;
+  const colors = frame.light ? LIGHT : DARK;
+  const { focus } = frame;
+  // Centre: section name and what is worth knowing about it; a halo keeps it readable.
+  ctx.textAlign = 'center';
+  ctx.shadowColor = frame.light ? '#fff' : '#000';
+  ctx.shadowBlur = 8;
+  const maxWidth = inner * 1.8;
+  ctx.fillStyle = frame.ink;
+  ctx.font = `600 ${Math.round(18 * unit)}px Inter, system-ui, sans-serif`;
+  ctx.fillText(frame.title, cx, cy - 4 * unit, maxWidth);
+  ctx.fillStyle = frame.muted;
+  ctx.font = `${Math.round(12 * unit)}px Inter, system-ui, sans-serif`;
+  for (const [i, line] of frame.details.entries()) {
+    ctx.fillText(line, cx, cy + (13 + i * 15) * unit, maxWidth);
+  }
+
+  if (focus) drawName(ctx, cx * 2, unit, colors[focus.lane], focus);
+  ctx.shadowBlur = 0;
+}
+
+/** A band per drum between two thin circles, with a slice only where there is a hit, and a faint
+ *  wedge over the step being played. */
+function drawGapSlices(
+  ctx: CanvasRenderingContext2D,
+  size: { width: number; height: number },
+  frame: RingFrame,
+): void {
+  const placed = layout(size, frame);
+  const { cx, cy, outer, lanes } = placed;
+  const { start, size: width } = bands(placed);
+  const unit = outer / 160;
+  const colors = frame.light ? LIGHT : DARK;
+  const { stepsPerBar: steps, position, focus } = frame;
+  const turn = (Math.PI * 2) / steps;
+  const playing = position === null ? null : Math.floor(position);
+  const angle = (step: number): number => step * turn - Math.PI / 2;
+  const sector = (inner: number, out: number, step: number, spread: number): void => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, out, angle(step - spread), angle(step + spread));
+    ctx.arc(cx, cy, inner, angle(step + spread), angle(step - spread), true);
+    ctx.closePath();
+  };
+
+  ctx.clearRect(0, 0, size.width, size.height);
+  if (playing !== null && !frame.reducedMotion) {
+    sector(start - 3 * unit, outer + 3 * unit, playing, 0.5);
+    ctx.fillStyle = rgba(frame.light ? colors.hat : '#ffffff', 0.09);
+    ctx.fill();
+  }
+  for (const { lane, hits } of lanes) {
+    const color = colors[lane];
+    const from = start + BAND[lane] * width + 1.5 * unit;
+    const to = from + width - 4.5 * unit;
+    ctx.globalAlpha = focus && focus.lane !== lane ? 0.2 : 1;
+    const hitting = hits.some((h) => h.step === playing);
+    ctx.lineWidth = hitting ? 1.5 : 1;
+    ctx.strokeStyle = rgba(color, hitting ? 0.9 : 0.2);
+    for (const radius of [from - 1.5 * unit, to + 1.5 * unit]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (const hit of hits) {
+      const lit = hit.step === playing;
+      const strength = lit ? 0.92 : hit.value === 2 ? 0.45 : hit.value === 3 ? 0.08 : 0.24;
+      sector(from, to, hit.step, 0.34);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = lit ? 15 * unit : 0;
+      ctx.fillStyle = rgba(color, strength);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // The open hat is dashed, as in the other views.
+      ctx.setLineDash(lane === 'openHat' ? [4 * unit, 3 * unit] : []);
+      ctx.lineWidth = hit.value === 2 ? 2 : 1;
+      ctx.strokeStyle = rgba(color, hit.value === 3 ? 0.55 : 1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.globalAlpha = 1;
+  drawCentre(ctx, frame, placed);
+}
+
 export function drawDrumRings(
   ctx: CanvasRenderingContext2D,
   { width, height }: { width: number; height: number },
@@ -242,6 +333,10 @@ export function drawDrumRings(
 ): void {
   if (frame.style === 'rows') {
     drawRows(ctx, { width, height }, frame);
+    return;
+  }
+  if (frame.style === 'gapSlices') {
+    drawGapSlices(ctx, { width, height }, frame);
     return;
   }
   const placed = layout({ width, height }, frame);
@@ -426,20 +521,5 @@ export function drawDrumRings(
     ctx.shadowBlur = 0;
   }
 
-  // Centre: section name and what is worth knowing about it; a halo keeps it readable.
-  ctx.textAlign = 'center';
-  ctx.shadowColor = frame.light ? '#fff' : '#000';
-  ctx.shadowBlur = 8;
-  const maxWidth = inner * 1.8;
-  ctx.fillStyle = frame.ink;
-  ctx.font = `600 ${Math.round(18 * unit)}px Inter, system-ui, sans-serif`;
-  ctx.fillText(frame.title, cx, cy - 4 * unit, maxWidth);
-  ctx.fillStyle = frame.muted;
-  ctx.font = `${Math.round(12 * unit)}px Inter, system-ui, sans-serif`;
-  for (const [i, line] of frame.details.entries()) {
-    ctx.fillText(line, cx, cy + (13 + i * 15) * unit, maxWidth);
-  }
-
-  if (focus) drawName(ctx, width, unit, colors[focus.lane], focus);
-  ctx.shadowBlur = 0;
+  drawCentre(ctx, frame, placed);
 }
