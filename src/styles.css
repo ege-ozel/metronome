@@ -3448,6 +3448,15 @@ html.depth-25d .knob {
 .song-pick small {
   opacity: 0.65;
 }
+.rhythm-preview {
+  width: 100%;
+  margin-top: 4px;
+  fill: var(--accent-color);
+}
+.rhythm-group {
+  list-style: none;
+  margin-top: 8px;
+}
 .song-action {
   width: 32px;
   height: 32px;

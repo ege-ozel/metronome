@@ -7,7 +7,7 @@ import { DetectError, detectDrums } from '../sounds/drumDetect';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
-import { DRUM_EXAMPLES } from '../state/drumExamples';
+import { DRUM_EXAMPLES, type RhythmGroup } from '../state/drumExamples';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
   applyRhythm,
@@ -46,6 +46,16 @@ import { mountDeleteConfirm } from './deleteConfirm';
 import { byId, closeOnBackdropClick } from './dom';
 import { openChoicePicker, type PickerChoice } from './soundPicker';
 import type { PreviewSound } from './soundPreview';
+
+const SVG = 'http://www.w3.org/2000/svg';
+const RHYTHM_GROUPS: readonly RhythmGroup[] = [
+  'basic',
+  'aksak',
+  'odd',
+  'metal',
+  'jazz',
+  'funkLatin',
+];
 
 /** The signatures offered for a section; aksak ones carry their grouping. */
 const METERS: readonly SectionMeter[] = [
@@ -588,9 +598,34 @@ export function mountDrumEditor({
     change();
   };
 
+  /** The first bar of a rhythm in miniature: a row for each drum it uses, kick at the bottom. */
+  const preview = (lanes: DrumSection['lanes'], steps: number): SVGSVGElement => {
+    const svg = document.createElementNS(SVG, 'svg');
+    const used = ROWS.filter((lane) => /[1-3]/.test(lanes[lane].slice(0, steps)));
+    svg.setAttribute('viewBox', `0 0 ${steps * 4} ${used.length * 4}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'rhythm-preview');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.height = `${used.length * 4}px`;
+    for (const [row, lane] of used.entries()) {
+      for (let step = 0; step < steps; step++) {
+        const value = stepValue(lanes[lane], step);
+        if (!value) continue;
+        const dot = document.createElementNS(SVG, 'rect');
+        dot.setAttribute('x', String(step * 4));
+        dot.setAttribute('y', String(row * 4));
+        dot.setAttribute('width', '3');
+        dot.setAttribute('height', '3');
+        dot.setAttribute('opacity', value === 2 ? '1' : value === 1 ? '0.65' : '0.35');
+        svg.append(dot);
+      }
+    }
+    return svg;
+  };
+
   const rhythmRow = (
     text: string,
-    info: { bars: number; meter: SectionMeter },
+    info: { bars: number; meter: SectionMeter; lanes: DrumSection['lanes'] },
     choose: () => void,
   ): HTMLLIElement => {
     const item = document.createElement('li');
@@ -602,7 +637,11 @@ export function mountDrumEditor({
     name.textContent = text;
     const meta = document.createElement('small');
     meta.textContent = format('drums.loopMeta', { bars: info.bars, sig: meterText(info.meter) });
-    pick.append(name, meta);
+    pick.append(
+      name,
+      meta,
+      preview(info.lanes, stepsPerBar(info.meter.beatsPerBar, info.meter.beatUnit)),
+    );
     pick.addEventListener('click', choose);
     item.append(pick);
     return item;
@@ -610,7 +649,7 @@ export function mountDrumEditor({
 
   const loopRow = (loop: DrumLoop): HTMLLIElement => {
     const own = loop.meter ?? meterForSteps(loop.stepsPerBar);
-    const item = rhythmRow(loop.name, { bars: loop.bars, meter: own }, () =>
+    const item = rhythmRow(loop.name, { bars: loop.bars, meter: own, lanes: loop.lanes }, () =>
       use({ ...loopSection(loop), meter: own }),
     );
     const remove = document.createElement('button');
@@ -632,16 +671,20 @@ export function mountDrumEditor({
     libraryList.replaceChildren(...loops.map(loopRow));
     byId('drumLibraryEmpty').hidden = loops.length > 0;
     exampleList.replaceChildren(
-      ...DRUM_EXAMPLES.map((example) =>
-        rhythmRow(
-          example.name,
-          { bars: example.bars, meter: meterOf(example, store.get()) },
-          () => {
-            const { name, bars, lanes, meter: own } = example;
-            use({ name, bars, repeat: 1, lanes: { ...lanes }, ...(own && { meter: own }) });
-          },
-        ),
-      ),
+      ...RHYTHM_GROUPS.flatMap((group) => {
+        const heading = document.createElement('li');
+        heading.className = 'rhythm-group sub-label';
+        heading.textContent = t(`drums.group.${group}`);
+        return [
+          heading,
+          ...DRUM_EXAMPLES.filter((example) => example.group === group).map((example) =>
+            rhythmRow(example.name, example, () => {
+              const { name, bars, lanes, meter: own } = example;
+              use({ name, bars, repeat: 1, lanes: { ...lanes }, meter: own });
+            }),
+          ),
+        ];
+      }),
     );
   }
 
