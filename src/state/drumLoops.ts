@@ -8,6 +8,7 @@ export interface DrumLoop {
   /** Sixteenths per bar of the signature it was written in. */
   stepsPerBar: number;
   lanes: DrumSection['lanes'];
+  meter?: DrumSection['meter'];
 }
 
 export const MAX_LOOPS = 100;
@@ -17,7 +18,7 @@ const LOOPS_KEY = 'metronome.drumLoops.v1';
  *  under a taken name gets a number, and a rhythm already saved under it is left as it is. */
 export function putLoop(
   loops: readonly DrumLoop[],
-  { name, bars, lanes }: DrumSection,
+  { name, bars, lanes, meter }: DrumSection,
   stepsPerBar: number,
   id: string,
 ): DrumLoop[] | null {
@@ -33,11 +34,14 @@ export function putLoop(
     free = `${name.slice(0, MAX_SECTION_NAME - suffix.length)}${suffix}`;
   }
   if (loops.length >= MAX_LOOPS) return null;
-  return [...loops, { id, name: free, bars, stepsPerBar, lanes: { ...lanes } }];
+  return [
+    ...loops,
+    { id, name: free, bars, stepsPerBar, lanes: { ...lanes }, ...(meter && { meter }) },
+  ];
 }
 
-export function loopSection({ name, bars, lanes }: DrumLoop): DrumSection {
-  return { name, bars, repeat: 1, lanes: { ...lanes } };
+export function loopSection({ name, bars, lanes, meter }: DrumLoop): DrumSection {
+  return { name, bars, repeat: 1, lanes: { ...lanes }, ...(meter && { meter }) };
 }
 
 export function loadLoops(storage: Storage | undefined): DrumLoop[] {
@@ -48,8 +52,8 @@ export function loadLoops(storage: Storage | undefined): DrumLoop[] {
       const section = sanitizeDrums({ sections: [item] })?.sections[0];
       const steps = item?.stepsPerBar;
       if (!section || typeof item?.id !== 'string' || !Number.isInteger(steps) || !steps) return [];
-      const { name, bars, lanes } = section;
-      return [{ id: item.id, name, bars, stepsPerBar: steps, lanes }];
+      const { name, bars, lanes, meter } = section;
+      return [{ id: item.id, name, bars, stepsPerBar: steps, lanes, ...(meter && { meter }) }];
     });
   } catch {
     return [];

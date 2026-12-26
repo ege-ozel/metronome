@@ -8,6 +8,76 @@ export const MAX_SECTION_NAME = 24;
 /** Two bars of 16/2, the longest a lane can be. */
 const MAX_STEPS = 256;
 
+/** A time signature as far as the drums care: how many beats of which note, and how they group. */
+export interface SectionMeter {
+  beatsPerBar: number;
+  beatUnit: 2 | 4 | 8 | 16;
+  /** Accent groups in beats, such as 2+2+2+3; they add up to `beatsPerBar`. */
+  groups?: number[];
+}
+const MAX_METER_BEATS = 16;
+
+/** The section's own signature, or the song's. */
+export function meterOf(section: DrumSection, song: SectionMeter): SectionMeter {
+  return section.meter ?? { beatsPerBar: song.beatsPerBar, beatUnit: song.beatUnit };
+}
+
+/** The click's accents for a section with its own meter: the bar, then each later group. */
+export function meterLevels({ beatsPerBar, groups }: SectionMeter) {
+  const starts = new Set<number>();
+  let at = 0;
+  for (const size of groups ?? []) {
+    starts.add(at);
+    at += size;
+  }
+  return Array.from({ length: beatsPerBar }, (_, i) =>
+    i === 0 ? 'accent' : starts.has(i) ? 'medium' : 'normal',
+  ) as ('accent' | 'medium' | 'normal')[];
+}
+
+/** Pulses a beat of `meter` needs so that note lengths stay the song's: each beat lasts
+ *  60 / bpm / pulses seconds. A compound song counts three pulses to a beat already. */
+export function pulsesFor(song: SectionMeter, meter: SectionMeter): number {
+  const compound = song.beatUnit === 8 && song.beatsPerBar > 3 && song.beatsPerBar % 3 === 0;
+  return ((compound ? 3 : 1) * meter.beatUnit) / song.beatUnit;
+}
+
+const sameMeter = (a: SectionMeter, b: SectionMeter): boolean =>
+  a.beatsPerBar === b.beatsPerBar && a.beatUnit === b.beatUnit && !a.groups && !b.groups;
+
+/** The shown section with a rhythm's bars, steps and meter; its name and repeats stay. */
+export function applyRhythm(
+  target: DrumSection,
+  item: DrumSection,
+  song: SectionMeter,
+): DrumSection {
+  const next: DrumSection = {
+    name: target.name,
+    bars: item.bars,
+    repeat: target.repeat,
+    lanes: { ...item.lanes },
+  };
+  if (item.meter && !sameMeter(item.meter, song)) next.meter = structuredClone(item.meter);
+  return next;
+}
+
+export function sanitizeMeter(raw: unknown): SectionMeter | undefined {
+  const { beatsPerBar, beatUnit, groups } = (raw ?? {}) as Record<string, unknown>;
+  const count = (v: unknown): v is number =>
+    Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_METER_BEATS;
+  if (!count(beatsPerBar)) return undefined;
+  if (beatUnit !== 2 && beatUnit !== 4 && beatUnit !== 8 && beatUnit !== 16) return undefined;
+  const meter: SectionMeter = { beatsPerBar, beatUnit };
+  if (
+    Array.isArray(groups) &&
+    groups.every(count) &&
+    groups.reduce((sum, n) => sum + n, 0) === beatsPerBar
+  ) {
+    meter.groups = [...groups];
+  }
+  return meter;
+}
+
 /** One character per sixteenth: 0 off, 1 normal, 2 accent, 3 ghost. Trailing zeros are left out,
  *  which keeps shared links short; reading past the end gives "off". */
 export interface DrumSection {
@@ -15,6 +85,8 @@ export interface DrumSection {
   bars: 1 | 2;
   repeat: number;
   lanes: Record<Lane, string>;
+  /** Left out, the section is in the song's signature. */
+  meter?: SectionMeter;
 }
 
 export interface Drums {
@@ -177,6 +249,8 @@ export function sanitizeDrums(raw: unknown): Drums | undefined {
           section.lanes[lane] = trimZeros(value);
         }
       }
+      const meter = sanitizeMeter(s.meter);
+      if (meter) section.meter = meter;
       return section;
     });
   if (!sections.length) return undefined;

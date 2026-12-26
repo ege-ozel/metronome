@@ -20,6 +20,7 @@ const example = (
   bars,
   repeat: 1,
   stepsPerBar,
+  meter: stepsPerBar === 12 ? { beatsPerBar: 6, beatUnit: 8 } : { beatsPerBar: 4, beatUnit: 4 },
   lanes: trimmed({ kick: '', snare: '', hat: '', openHat: '', tom: '', clap: '', ...lanes }),
 });
 
