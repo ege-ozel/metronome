@@ -190,10 +190,23 @@ export function stepValue(lane: string, step: number): number {
 
 const trimZeros = (lane: string): string => lane.replace(/0+$/, '');
 
-export function cycleStep(lane: string, step: number): string {
+/** The lane with `value` at `step`. */
+export function paintStep(lane: string, step: number, value: number): string {
   const cells = lane.padEnd(step + 1, '0').split('');
-  cells[step] = String((stepValue(lane, step) + 1) % 4);
+  cells[step] = String(value);
   return trimZeros(cells.join(''));
+}
+
+/** What a stroke of `brush` starting on `step` writes: starting on the brush's own value erases. */
+export function strokeValue(lane: string, step: number, brush: number): number {
+  return stepValue(lane, step) === brush ? 0 : brush;
+}
+
+/** Moves a section to another place in the list; does nothing outside it. */
+export function moveSection(sections: DrumSection[], from: number, to: number): void {
+  if (to < 0 || to >= sections.length) return;
+  const [moved] = sections.splice(from, 1);
+  if (moved) sections.splice(to, 0, moved);
 }
 
 /** False while nothing has been written: there is nothing to play yet. */

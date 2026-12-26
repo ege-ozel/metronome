@@ -1,18 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   barPosition,
-  cycleStep,
   type Drums,
   emptySection,
   hasHits,
   laneSound,
   loopBeat,
+  paintStep,
   sanitizeDrums,
   setLaneName,
   setLaneSound,
   songBarOf,
   stepsPerBar,
-  stepValue,
   tapBeat,
 } from '../../src/state/drums';
 import { defaultSettings } from '../../src/state/settings';
@@ -31,18 +30,6 @@ describe('drum data', () => {
     expect([stepsPerBar(4, 4), stepsPerBar(6, 8), stepsPerBar(7, 8), stepsPerBar(5, 16)]).toEqual([
       16, 12, 14, 5,
     ]);
-  });
-
-  it('cycles a step off, normal, accent, ghost and back, keeping the string short', () => {
-    let lane = '';
-    const seen: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      lane = cycleStep(lane, 4);
-      seen.push(stepValue(lane, 4));
-    }
-    expect(seen).toEqual([1, 2, 3, 0]);
-    expect(lane).toBe('');
-    expect(cycleStep('', 2)).toBe('001');
   });
 
   it('finds the section and bar, once, repeating or looping one section', () => {
@@ -115,7 +102,7 @@ describe('hasHits', () => {
     const written = { sections: [emptySection('a'), emptySection('b')] };
     expect(hasHits(written)).toBe(false);
     const second = written.sections[1];
-    if (second) second.lanes.kick = cycleStep(second.lanes.kick, 4);
+    if (second) second.lanes.kick = paintStep(second.lanes.kick, 4, 1);
     expect(hasHits(written)).toBe(true);
   });
 });

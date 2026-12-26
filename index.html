@@ -560,8 +560,6 @@
         <input id="drumSectionName" type="text" autocomplete="off" data-i18n-aria-label="drums.sectionName" aria-label="Section name" />
         <button type="button" id="drumAddBtn" class="chip" data-i18n="drums.add">+ Section</button>
         <button type="button" id="drumCopyBtn" class="chip" data-i18n="drums.copy">Duplicate</button>
-        <button type="button" id="drumLeftBtn" class="chip" data-i18n-aria-label="drums.moveLeft" aria-label="Move section earlier"><svg width="28" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M27 7H1M8 1 1 7l7 6"/></svg></button>
-        <button type="button" id="drumRightBtn" class="chip" data-i18n-aria-label="drums.moveRight" aria-label="Move section later"><svg width="28" height="14" viewBox="0 0 28 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 7h26M20 1l7 6-7 6"/></svg></button>
         <button type="button" id="drumDeleteBtn" class="practice-icon-btn is-small" data-i18n-aria-label="drums.delete" aria-label="Delete section">
           <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -611,8 +609,15 @@
         <span class="sub-label" data-i18n="drums.loopBeats">Loop beats</span>
         <span id="drumBeats" class="drum-beats"></span>
       </div>
+      <div id="drumBrush" class="drum-row">
+        <span class="sub-label" data-i18n="drums.brush">Brush</span>
+        <button type="button" class="chip" data-brush="1" aria-pressed="true" data-i18n="drums.value.1">normal</button>
+        <button type="button" class="chip" data-brush="2" aria-pressed="false" data-i18n="drums.value.2">accent</button>
+        <button type="button" class="chip" data-brush="3" aria-pressed="false" data-i18n="drums.value.3">ghost</button>
+        <button type="button" class="chip" data-brush="0" aria-pressed="false" data-i18n="drums.erase">Erase</button>
+      </div>
       <div class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>
-      <p class="sub-label drum-hint" data-i18n="drums.hint">Tap a square: normal, accent, ghost, off.</p>
+      <p class="sub-label drum-hint" data-i18n="drums.hint">Pick a brush, then tap or drag across squares.</p>
       <div class="drum-row">
         <button type="button" id="drumLoopBtn" class="chip" aria-pressed="false" data-i18n="drums.loop">Loop this section</button>
         <button type="button" id="drumSongRepeatBtn" class="chip" aria-pressed="false" data-i18n="drums.repeatSong">Repeat song</button>

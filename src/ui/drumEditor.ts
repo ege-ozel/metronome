@@ -13,7 +13,6 @@ import {
   applyRhythm,
   type BeatRange,
   barPosition,
-  cycleStep,
   DEFAULT_DRUM_SOUNDS,
   type DrumSection,
   type Drums,
@@ -30,6 +29,8 @@ import {
   MAX_SECTION_NAME,
   MAX_SECTIONS,
   meterOf,
+  moveSection,
+  paintStep,
   type SectionMeter,
   setKit,
   setLaneName,
@@ -37,6 +38,7 @@ import {
   songBarOf,
   stepsPerBar,
   stepValue,
+  strokeValue,
   tapBeat,
 } from '../state/drums';
 import { type MidiDrums, MidiError, midiDrums } from '../state/midiImport';
@@ -48,6 +50,10 @@ import { openChoicePicker, type PickerChoice } from './soundPicker';
 import type { PreviewSound } from './soundPreview';
 
 const SVG = 'http://www.w3.org/2000/svg';
+/** How long a finger rests on a section block before it can be dragged. */
+const HOLD_MS = 300;
+/** Movement below this is still a tap. */
+const DRAG_PIXELS = 6;
 const RHYTHM_GROUPS: readonly RhythmGroup[] = [
   'basic',
   'aksak',
@@ -225,6 +231,32 @@ export function mountDrumEditor({
   let undo: { index: number; before: DrumSection } | null = null;
   const meterSelect = byId<HTMLSelectElement>('drumMeter');
   const undoButton = byId<HTMLButtonElement>('drumUndoBtn');
+  const brushButtons = [...byId('drumBrush').querySelectorAll<HTMLButtonElement>('button')];
+  /** What a stroke writes: 1 normal, 2 accent, 3 ghost, 0 erases. */
+  let brush = 1;
+  let stroke: {
+    first: HTMLElement;
+    lane: Lane;
+    value: number;
+    pointerId: number;
+    x: number;
+    y: number;
+    painted: boolean;
+    /** The step the pointer was last on. */
+    last: number;
+  } | null = null;
+  let drag: {
+    index: number;
+    pointerId: number;
+    x: number;
+    y: number;
+    touch: boolean;
+    dragging: boolean;
+    moved: boolean;
+    hold: ReturnType<typeof setTimeout> | undefined;
+  } | null = null;
+  /** True for the click that follows a drag, which must not be taken as a tap. */
+  let dragged = false;
 
   /** What each lane has, or is loading. */
   const kit: Partial<Record<Lane, string>> = {};
@@ -501,15 +533,17 @@ export function mountDrumEditor({
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'chip drum-chip';
+        chip.classList.toggle('is-dragging', drag?.dragging === true && drag.index === i);
+        chip.dataset.index = String(i);
+        chip.title = t('drums.reorder');
         chip.setAttribute('aria-pressed', String(i === selected));
-        chip.textContent = `${item.name} ×${item.repeat}`;
-        chip.addEventListener('click', () => {
-          if (i !== selected) clearRange();
-          selected = i;
-          shownBar = 0;
-          follow = false;
-          render();
-        });
+        // A block as wide as the section is long.
+        chip.style.flexGrow = String(item.bars * item.repeat);
+        const name = document.createElement('span');
+        name.textContent = `${item.name} ×${item.repeat}`;
+        const sig = document.createElement('small');
+        sig.textContent = `${meter(item).beatsPerBar}/${meter(item).beatUnit}`;
+        chip.append(name, sig);
         return chip;
       }),
     );
@@ -529,8 +563,6 @@ export function mountDrumEditor({
     loopButton.setAttribute('aria-pressed', String(loop));
     repeatSongButton.setAttribute('aria-pressed', String(repeatSong));
     clickButton.setAttribute('aria-pressed', String(click));
-    byId<HTMLButtonElement>('drumLeftBtn').disabled = selected === 0;
-    byId<HTMLButtonElement>('drumRightBtn').disabled = selected === drums.sections.length - 1;
     byId<HTMLButtonElement>('drumAddBtn').disabled = drums.sections.length >= MAX_SECTIONS;
     byId<HTMLButtonElement>('drumCopyBtn').disabled = drums.sections.length >= MAX_SECTIONS;
     byId<HTMLButtonElement>('drumDeleteBtn').disabled = drums.sections.length === 1;
@@ -787,18 +819,89 @@ export function mountDrumEditor({
     showLibrary(true);
     toast(added ? format('drums.loopSaved', { name: added.name }) : t('drums.loopExists'));
   });
-  grid.addEventListener('click', (event) => {
-    const el = (event.target as Element).closest<HTMLElement>('.drum-cell');
-    if (!el) return;
-    const lane = el.dataset.lane as Lane;
+  const cellAt = (target: EventTarget | Element | null): HTMLElement | null =>
+    (target as Element | null)?.closest<HTMLElement>('.drum-cell') ?? null;
+  const paintCell = (el: HTMLElement, lane: Lane, value: number): void => {
     const step = Number(el.dataset.step);
-    section().lanes[lane] = cycleStep(section().lanes[lane], step);
+    if (stepValue(section().lanes[lane], step) === value) return;
+    section().lanes[lane] = paintStep(section().lanes[lane], step, value);
+    paint(el, lane, step);
     undo = null;
     undoButton.hidden = true;
-    paint(el, lane, step);
+  };
+  const strokeFrom = (el: HTMLElement): number =>
+    strokeValue(section().lanes[el.dataset.lane as Lane], Number(el.dataset.step), brush);
+  const endStroke = (tapped: boolean): void => {
+    if (!stroke) return;
+    // A finger that never moved paints on lifting; one that scrolled the page paints nothing.
+    if (tapped && !stroke.painted) {
+      paintCell(stroke.first, stroke.lane, stroke.value);
+      stroke.painted = true;
+    }
+    const { painted } = stroke;
+    stroke = null;
+    if (!painted) return;
+    save(drums);
+    changed();
+  };
+  grid.addEventListener('pointerdown', (event) => {
+    const el = cellAt(event.target);
+    if (!el || event.button !== 0) return;
+    follow = false;
+    stroke = {
+      first: el,
+      lane: el.dataset.lane as Lane,
+      value: strokeFrom(el),
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      painted: false,
+      last: Number(el.dataset.step),
+    };
+    if (event.pointerType === 'mouse') {
+      paintCell(el, stroke.lane, stroke.value);
+      stroke.painted = true;
+    }
+  });
+  grid.addEventListener('pointermove', (event) => {
+    if (!stroke || event.pointerId !== stroke.pointerId) return;
+    if (!stroke.painted) {
+      const across = Math.abs(event.clientX - stroke.x);
+      if (across < DRAG_PIXELS || across < Math.abs(event.clientY - stroke.y)) return;
+      paintCell(stroke.first, stroke.lane, stroke.value);
+      stroke.painted = true;
+    }
+    // A stroke stays in the row it started on.
+    const el = cellAt(document.elementFromPoint(event.clientX, event.clientY));
+    if (!el || el.dataset.lane !== stroke.lane) return;
+    // A fast pointer jumps over squares; everything between its two places gets painted.
+    const to = Number(el.dataset.step);
+    for (let step = Math.min(stroke.last, to); step <= Math.max(stroke.last, to); step++) {
+      const between = grid.querySelector<HTMLElement>(
+        `.drum-cell[data-lane="${stroke.lane}"][data-step="${step}"]`,
+      );
+      if (between) paintCell(between, stroke.lane, stroke.value);
+    }
+    stroke.last = to;
+  });
+  window.addEventListener('pointerup', () => endStroke(true));
+  window.addEventListener('pointercancel', () => endStroke(false));
+  // A keyboard press arrives as a click with no pointer behind it.
+  grid.addEventListener('click', (event) => {
+    const el = cellAt(event.target);
+    if (!el || event.detail !== 0) return;
+    paintCell(el, el.dataset.lane as Lane, strokeFrom(el));
     save(drums);
     changed();
   });
+  for (const button of brushButtons) {
+    button.addEventListener('click', () => {
+      brush = Number(button.dataset.brush);
+      for (const other of brushButtons) {
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+    });
+  }
   nameInput.maxLength = MAX_SECTION_NAME;
   nameInput.addEventListener('change', () => {
     section().name = nameInput.value.trim() || format('drums.section', { n: selected + 1 });
@@ -840,23 +943,102 @@ export function mountDrumEditor({
     insert(emptySection(format('drums.section', { n: drums.sections.length + 1 }))),
   );
   byId('drumCopyBtn').addEventListener('click', () => insert(structuredClone(section())));
-  for (const [id, delta] of [
-    ['drumLeftBtn', -1],
-    ['drumRightBtn', 1],
-  ] as const) {
-    byId(id).addEventListener('click', () => {
-      const to = selected + delta;
-      const a = drums.sections[selected];
-      const b = drums.sections[to];
-      if (!a || !b) return;
-      clearRange();
-      undo = null;
-      drums.sections[selected] = b;
-      drums.sections[to] = a;
-      selected = to;
-      change();
+  const select = (i: number): void => {
+    if (i !== selected) clearRange();
+    selected = i;
+    shownBar = 0;
+    follow = false;
+    render();
+  };
+  /** Puts the section at `from` in place `to`, keeping it the shown one; saving is the caller's. */
+  const reorder = (from: number, to: number): boolean => {
+    if (from === to || !drums.sections[from] || !drums.sections[to]) return false;
+    clearRange();
+    undo = null;
+    moveSection(drums.sections, from, to);
+    selected = to;
+    follow = false;
+    render();
+    return true;
+  };
+  const chipAt = (target: EventTarget | Element | null): HTMLElement | null =>
+    (target as Element | null)?.closest<HTMLElement>('.drum-chip') ?? null;
+
+  // A mouse drags a block as soon as it moves; a finger holds it first, so that a swipe still
+  // scrolls.
+  const startDrag = (): void => {
+    if (!drag) return;
+    drag.dragging = true;
+    chips.setPointerCapture(drag.pointerId);
+    select(drag.index);
+  };
+  const endDrag = (): void => {
+    if (!drag) return;
+    clearTimeout(drag.hold);
+    const { dragging, moved } = drag;
+    drag = null;
+    if (!dragging) return;
+    dragged = true;
+    setTimeout(() => {
+      dragged = false;
     });
-  }
+    if (moved) change();
+    else render();
+  };
+  chips.addEventListener('pointerdown', (event) => {
+    const chip = chipAt(event.target);
+    if (!chip || event.button !== 0) return;
+    drag = {
+      index: Number(chip.dataset.index),
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      touch: event.pointerType !== 'mouse',
+      dragging: false,
+      moved: false,
+      hold: undefined,
+    };
+    if (drag.touch) drag.hold = setTimeout(startDrag, HOLD_MS);
+  });
+  chips.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.dragging) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_PIXELS) return;
+      if (drag.touch) return endDrag();
+      startDrag();
+    }
+    const over = chipAt(document.elementFromPoint(event.clientX, event.clientY));
+    if (!over || !chips.contains(over)) return;
+    const to = Number(over.dataset.index);
+    const from = drag.index;
+    if (to === from) return;
+    drag.index = to;
+    drag.moved = reorder(from, to) || drag.moved;
+  });
+  chips.addEventListener('pointerup', endDrag);
+  chips.addEventListener('pointercancel', endDrag);
+  chips.addEventListener(
+    'touchmove',
+    (event) => {
+      if (drag?.dragging) event.preventDefault();
+    },
+    { passive: false },
+  );
+  chips.addEventListener('contextmenu', (event) => event.preventDefault());
+  chips.addEventListener('click', (event) => {
+    const chip = chipAt(event.target);
+    if (chip && !dragged) select(Number(chip.dataset.index));
+  });
+  chips.addEventListener('keydown', (event) => {
+    const chip = chipAt(event.target);
+    const delta = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!chip || !event.altKey || !delta) return;
+    event.preventDefault();
+    const from = Number(chip.dataset.index);
+    if (!reorder(from, from + delta)) return;
+    change();
+    chips.querySelector<HTMLElement>(`[data-index="${from + delta}"]`)?.focus();
+  });
   mountDeleteConfirm(byId<HTMLButtonElement>('drumDeleteBtn'), () => {
     if (drums.sections.length === 1) return;
     clearRange();

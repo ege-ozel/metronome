@@ -3575,6 +3575,25 @@ html.depth-25d .knob {
   margin-bottom: 10px;
 }
 
+#drumSections .drum-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex-basis: 90px;
+  border-radius: 12px;
+  cursor: grab;
+  user-select: none;
+}
+#drumSections .drum-chip small {
+  opacity: 0.7;
+}
+#drumSections .drum-chip.is-dragging {
+  cursor: grabbing;
+  opacity: 0.75;
+  outline: 2px dashed var(--accent-color);
+  outline-offset: 2px;
+}
+
 .drum-scroll {
   border-top: 1px solid var(--accent-idle);
   margin-top: 14px;
@@ -3641,6 +3660,9 @@ html.depth-25d .knob {
 }
 
 .drum-cell {
+  /* A swipe up or down still scrolls; across, it paints. */
+  touch-action: pan-y;
+  user-select: none;
   height: 36px;
   min-width: 0;
   padding: 0;
