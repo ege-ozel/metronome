@@ -266,3 +266,27 @@ describe('Scheduler per-bar patterns', () => {
     ]);
   });
 });
+
+describe('Scheduler with a meter per bar', () => {
+  it('keeps note lengths from 4/4 into 7/8 and back', () => {
+    const bar = (beatsPerBar: number, pulsesPerBeat: number): Pattern => ({
+      bpm: 120,
+      beatsPerBar,
+      levels: [],
+      subdivision: 1,
+      pulsesPerBeat,
+    });
+    const beats: BeatEvent[] = [];
+    const s = new Scheduler({
+      getPattern: (i) => (i === 1 ? bar(7, 2) : bar(4, 1)),
+      onBeat: (b) => beats.push(b),
+      onSubdivision: () => {},
+      lookahead: 6,
+      startDelay: 0,
+    });
+    s.start(0);
+    const downbeats = beats.filter((b) => b.beatInBar === 0).map((b) => b.time);
+    // Four quarters of 0.5 s, then seven eighths of 0.25 s.
+    expect(downbeats.slice(0, 3)).toEqual([0, 2, 3.75]);
+  });
+});

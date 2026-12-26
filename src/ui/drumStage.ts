@@ -71,7 +71,7 @@ export function mountDrumStage({
     const beat = engine.running ? engine.timeline.beatAt(heard) : null;
     const shown = editor.view(beat?.barIndex ?? 0);
     if (!shown || size.width === 0) return;
-    const perBeat = Math.max(1, 16 / s.beatUnit);
+    const perBeat = Math.max(1, 16 / shown.beatUnit);
     // Past the end of the song, or in the count-in, the figures stay unlit.
     const position =
       beat && shown.playing
@@ -99,7 +99,6 @@ export function mountDrumStage({
       // While playing the figures have the middle to themselves.
       title: shown.empty || engine.running ? '' : shown.section.name,
       details: shown.empty || engine.running ? [] : details,
-      beatsPerBar: s.beatsPerBar,
       position,
       style,
       names: Object.fromEntries(LANES.map((l) => [l, editor.laneName(l)])) as Record<Lane, string>,

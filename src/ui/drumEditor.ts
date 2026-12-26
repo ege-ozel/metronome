@@ -10,6 +10,7 @@ import { BUILTIN_SOUNDS } from '../sounds/synth';
 import { DRUM_EXAMPLES } from '../state/drumExamples';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
+  applyRhythm,
   type BeatRange,
   barPosition,
   cycleStep,
@@ -28,6 +29,8 @@ import {
   MAX_REPEAT,
   MAX_SECTION_NAME,
   MAX_SECTIONS,
+  meterOf,
+  type SectionMeter,
   setKit,
   setLaneName,
   setLaneSound,
@@ -43,6 +46,32 @@ import { mountDeleteConfirm } from './deleteConfirm';
 import { byId, closeOnBackdropClick } from './dom';
 import { openChoicePicker, type PickerChoice } from './soundPicker';
 import type { PreviewSound } from './soundPreview';
+
+/** The signatures offered for a section; aksak ones carry their grouping. */
+const METERS: readonly SectionMeter[] = [
+  { beatsPerBar: 2, beatUnit: 4 },
+  { beatsPerBar: 3, beatUnit: 4 },
+  { beatsPerBar: 4, beatUnit: 4 },
+  { beatsPerBar: 5, beatUnit: 4 },
+  { beatsPerBar: 7, beatUnit: 4 },
+  { beatsPerBar: 5, beatUnit: 8, groups: [3, 2] },
+  { beatsPerBar: 5, beatUnit: 8, groups: [2, 3] },
+  { beatsPerBar: 6, beatUnit: 8 },
+  { beatsPerBar: 7, beatUnit: 8, groups: [2, 2, 3] },
+  { beatsPerBar: 7, beatUnit: 8, groups: [3, 2, 2] },
+  { beatsPerBar: 9, beatUnit: 8, groups: [2, 2, 2, 3] },
+  { beatsPerBar: 9, beatUnit: 8 },
+  { beatsPerBar: 10, beatUnit: 8, groups: [3, 2, 2, 3] },
+  { beatsPerBar: 12, beatUnit: 8 },
+];
+
+/** The signature of a rhythm saved before rhythms kept their own. */
+const meterForSteps = (steps: number): SectionMeter =>
+  steps % 4 === 0
+    ? { beatsPerBar: steps / 4, beatUnit: 4 }
+    : steps % 2 === 0
+      ? { beatsPerBar: steps / 2, beatUnit: 8 }
+      : { beatsPerBar: steps, beatUnit: 16 };
 
 /** Rows from top to bottom: as on a drum machine, cymbals above and kick at the bottom. */
 const ROWS: readonly Lane[] = [...LANES].reverse();
@@ -62,6 +91,8 @@ export interface DrumView {
   /** No step written yet. */
   empty: boolean;
   stepsPerBar: number;
+  beatsPerBar: number;
+  beatUnit: number;
   /** False when `barIndex` is outside the song. */
   playing: boolean;
 }
@@ -89,6 +120,8 @@ export interface DrumEditor {
   onChange(listener: () => void): void;
   /** Null past the end of the song, or when the drums are not active. */
   positionAt(barIndex: number): ReturnType<typeof barPosition>;
+  /** The signature of the section heard in that bar, when it has one of its own. */
+  meterAt(barIndex: number): SectionMeter | null;
   clickOn(): boolean;
   hits(beat: BeatEvent): DrumHit[];
   /** The transport started or stopped. */
@@ -177,6 +210,11 @@ export function mountDrumEditor({
   const active = (): boolean => onStage || dialog.open;
 
   const section = (): DrumSection => drums.sections[selected] as DrumSection;
+  const meter = (of: DrumSection = section()): SectionMeter => meterOf(of, store.get());
+  /** What the shown section was before a rhythm was picked for it. */
+  let undo: { index: number; before: DrumSection } | null = null;
+  const meterSelect = byId<HTMLSelectElement>('drumMeter');
+  const undoButton = byId<HTMLButtonElement>('drumUndoBtn');
 
   /** What each lane has, or is loading. */
   const kit: Partial<Record<Lane, string>> = {};
@@ -263,7 +301,7 @@ export function mountDrumEditor({
   const spot = (barIndex: number, beatInBar: number) => {
     if (!active() || barIndex < 0) return null;
     if (dialog.open && range) {
-      const { beatsPerBar } = store.get();
+      const { beatsPerBar } = meter();
       const beat = loopBeat(range, barIndex * beatsPerBar + beatInBar);
       const bar = Math.floor(beat / beatsPerBar);
       return { section: selected, pass: 0, bar, beat: beat % beatsPerBar };
@@ -282,7 +320,7 @@ export function mountDrumEditor({
     const now = engine.timeline.beatAt(engine.heardTime(store.get().syncOffsetMs));
     if (!now || now.barIndex < 0) return;
     const own = section();
-    const { beatsPerBar } = store.get();
+    const { beatsPerBar } = meter();
     const bar = range
       ? Math.floor(loopBeat(range, now.barIndex * beatsPerBar + now.beatInBar) / beatsPerBar)
       : now.barIndex % (own.bars * own.repeat);
@@ -307,6 +345,7 @@ export function mountDrumEditor({
     drums = existing
       ? structuredClone(existing)
       : { sections: [emptySection(format('drums.section', { n: 1 }))] };
+    undo = null;
     selected = 0;
     shownBar = 0;
     loop = false;
@@ -394,7 +433,7 @@ export function mountDrumEditor({
     el.classList.toggle('is-beat', beatStart);
     el.dataset.lane = lane;
     el.dataset.step = String(step);
-    const beat = Math.floor(step / Math.max(1, 16 / store.get().beatUnit));
+    const beat = Math.floor(step / Math.max(1, 16 / meter().beatUnit));
     el.classList.toggle('is-out', range !== null && (beat < range.from || beat > range.to));
     paint(el, lane, step);
     return el;
@@ -407,11 +446,18 @@ export function mountDrumEditor({
   };
 
   function renderGrid(): void {
-    const s = store.get();
+    const s = meter();
     const steps = stepsPerBar(s.beatsPerBar, s.beatUnit);
     const perBeat = Math.max(1, 16 / s.beatUnit);
     // Compound meters group by three eighths; 16th-note meters by four.
     const group = s.beatUnit === 8 && s.beatsPerBar % 3 === 0 ? 6 : perBeat > 1 ? perBeat : 4;
+    // A meter with its own accent groups marks where each group starts.
+    const starts = new Set<number>();
+    let at = 0;
+    for (const size of s.groups ?? []) {
+      starts.add(at * perBeat);
+      at += size;
+    }
     grid.style.setProperty('--steps', String(steps));
     litColumn = -1;
     grid.replaceChildren(
@@ -425,7 +471,7 @@ export function mountDrumEditor({
         return [
           label,
           ...Array.from({ length: steps }, (_, i) =>
-            cell(lane, shownBar * steps + i, i % group === 0),
+            cell(lane, shownBar * steps + i, s.groups ? starts.has(i) : i % group === 0),
           ),
         ];
       }),
@@ -435,7 +481,7 @@ export function mountDrumEditor({
   function render(): void {
     if (!dialog.open) return;
     const s = store.get();
-    title.textContent = `${songName} · ${s.beatsPerBar}/${s.beatUnit}`;
+    title.textContent = songName;
     bpmText.textContent = `${s.bpm} BPM`;
     selected = Math.min(selected, drums.sections.length - 1);
     const current = section();
@@ -458,6 +504,8 @@ export function mountDrumEditor({
       }),
     );
     if (document.activeElement !== nameInput) nameInput.value = current.name;
+    renderMeter(s);
+    undoButton.hidden = undo?.index !== selected;
     barsButton.textContent = format('drums.bars', { n: current.bars });
     repeatText.textContent = `×${current.repeat}`;
     barSwitch.hidden = current.bars === 1;
@@ -482,9 +530,22 @@ export function mountDrumEditor({
     renderLibrary();
   }
 
+  const meterText = ({ beatsPerBar, beatUnit, groups }: SectionMeter): string =>
+    `${beatsPerBar}/${beatUnit}${groups ? ` (${groups.join('+')})` : ''}`;
+
+  function renderMeter(song: Settings): void {
+    const own = section().meter;
+    const list = own && !METERS.some((m) => meterText(m) === meterText(own)) ? [own] : [];
+    meterSelect.replaceChildren(
+      new Option(format('drums.meterSong', { sig: `${song.beatsPerBar}/${song.beatUnit}` }), ''),
+      ...[...list, ...METERS].map((m) => new Option(meterText(m))),
+    );
+    meterSelect.value = own ? meterText(own) : '';
+  }
+
   /** One button per beat of the shown bar. */
   function renderBeats(): void {
-    const { beatsPerBar } = store.get();
+    const { beatsPerBar } = meter();
     // A pick past the end is left over from a longer section or signature.
     if (range && range.to >= section().bars * beatsPerBar) range = null;
     beatRow.replaceChildren(
@@ -514,24 +575,22 @@ export function mountDrumEditor({
     );
   }
 
-  const barSteps = (): number => stepsPerBar(store.get().beatsPerBar, store.get().beatUnit);
+  const barSteps = (): number => stepsPerBar(meter().beatsPerBar, meter().beatUnit);
 
-  /** A rhythm fills the shown section when it is empty, and otherwise follows it as a new one. */
+  /** A rhythm replaces the shown section's steps and meter; Undo brings them back. */
   const use = (item: DrumSection): void => {
     showLibrary(false);
     clearRange();
-    if (LANES.some((lane) => section().lanes[lane])) {
-      insert(item);
-      return;
-    }
-    drums.sections[selected] = item;
+    const before = section();
+    drums.sections[selected] = applyRhythm(before, item, store.get());
+    undo = { index: selected, before };
     shownBar = 0;
     change();
   };
 
   const rhythmRow = (
     text: string,
-    info: { bars: number; stepsPerBar: number },
+    info: { bars: number; meter: SectionMeter },
     choose: () => void,
   ): HTMLLIElement => {
     const item = document.createElement('li');
@@ -542,17 +601,18 @@ export function mountDrumEditor({
     const name = document.createElement('span');
     name.textContent = text;
     const meta = document.createElement('small');
-    meta.textContent = format('drums.loopMeta', { bars: info.bars, steps: info.stepsPerBar });
+    meta.textContent = format('drums.loopMeta', { bars: info.bars, sig: meterText(info.meter) });
     pick.append(name, meta);
-    // A rhythm only fits a bar of the same length.
-    pick.disabled = info.stepsPerBar !== barSteps();
     pick.addEventListener('click', choose);
     item.append(pick);
     return item;
   };
 
   const loopRow = (loop: DrumLoop): HTMLLIElement => {
-    const item = rhythmRow(loop.name, loop, () => use(loopSection(loop)));
+    const own = loop.meter ?? meterForSteps(loop.stepsPerBar);
+    const item = rhythmRow(loop.name, { bars: loop.bars, meter: own }, () =>
+      use({ ...loopSection(loop), meter: own }),
+    );
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'practice-icon-btn is-small';
@@ -573,10 +633,14 @@ export function mountDrumEditor({
     byId('drumLibraryEmpty').hidden = loops.length > 0;
     exampleList.replaceChildren(
       ...DRUM_EXAMPLES.map((example) =>
-        rhythmRow(example.name, example, () => {
-          const { name, bars, lanes } = example;
-          use({ name, bars, repeat: 1, lanes: { ...lanes } });
-        }),
+        rhythmRow(
+          example.name,
+          { bars: example.bars, meter: meterOf(example, store.get()) },
+          () => {
+            const { name, bars, lanes, meter: own } = example;
+            use({ name, bars, repeat: 1, lanes: { ...lanes }, ...(own && { meter: own }) });
+          },
+        ),
       ),
     );
   }
@@ -620,9 +684,9 @@ export function mountDrumEditor({
       lightColumn(-1);
       return;
     }
-    const perBeat = Math.max(1, 16 / s.beatUnit);
+    const perBeat = Math.max(1, 16 / meter().beatUnit);
     const inside = Math.floor(swungPosition((heard - beat.time) / beat.duration, perBeat, s.swing));
-    lightColumn(at.bar * stepsPerBar(s.beatsPerBar, s.beatUnit) + at.beat * perBeat + inside);
+    lightColumn(at.bar * barSteps() + at.beat * perBeat + inside);
   };
 
   const sync = (): void => {
@@ -648,6 +712,7 @@ export function mountDrumEditor({
     if (!clearButton.classList.contains('is-armed')) return armClear(true);
     armClear(false);
     section().lanes = emptySection('').lanes;
+    undo = null;
     change();
   });
   clearButton.addEventListener('blur', () => armClear(false));
@@ -667,7 +732,7 @@ export function mountDrumEditor({
   }
   byId('drumLoopSaveBtn').addEventListener('click', () => {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const next = putLoop(loops, section(), barSteps(), id);
+    const next = putLoop(loops, { ...section(), meter: meter() }, barSteps(), id);
     if (!next) {
       toast(t('drums.libraryFull'));
       return;
@@ -685,6 +750,8 @@ export function mountDrumEditor({
     const lane = el.dataset.lane as Lane;
     const step = Number(el.dataset.step);
     section().lanes[lane] = cycleStep(section().lanes[lane], step);
+    undo = null;
+    undoButton.hidden = true;
     paint(el, lane, step);
     save(drums);
     changed();
@@ -695,9 +762,31 @@ export function mountDrumEditor({
     nameInput.value = section().name;
     change();
   });
+  meterSelect.addEventListener('change', () => {
+    const picked = [...METERS, ...(section().meter ? [section().meter as SectionMeter] : [])].find(
+      (m) => meterText(m) === meterSelect.value,
+    );
+    const { beatsPerBar, beatUnit } = store.get();
+    clearRange();
+    if (!picked || (!picked.groups && meterText(picked) === `${beatsPerBar}/${beatUnit}`)) {
+      delete section().meter;
+    } else section().meter = structuredClone(picked);
+    undo = null;
+    shownBar = 0;
+    change();
+  });
+  undoButton.addEventListener('click', () => {
+    if (!undo) return;
+    clearRange();
+    drums.sections[undo.index] = undo.before;
+    undo = null;
+    shownBar = 0;
+    change();
+  });
   const insert = (item: DrumSection): void => {
     if (drums.sections.length >= MAX_SECTIONS) return;
     clearRange();
+    undo = null;
     drums.sections.splice(selected + 1, 0, item);
     selected++;
     shownBar = 0;
@@ -718,6 +807,7 @@ export function mountDrumEditor({
       const b = drums.sections[to];
       if (!a || !b) return;
       clearRange();
+      undo = null;
       drums.sections[selected] = b;
       drums.sections[to] = a;
       selected = to;
@@ -727,6 +817,7 @@ export function mountDrumEditor({
   mountDeleteConfirm(byId<HTMLButtonElement>('drumDeleteBtn'), () => {
     if (drums.sections.length === 1) return;
     clearRange();
+    undo = null;
     drums.sections.splice(selected, 1);
     selected = Math.max(0, selected - 1);
     change();
@@ -828,8 +919,10 @@ export function mountDrumEditor({
       const current = drums.sections[index];
       if (!current) return null;
       const next = drums.sections[(index + 1) % drums.sections.length] as DrumSection;
-      const { beatsPerBar, beatUnit } = store.get();
+      const { beatsPerBar, beatUnit } = meter(current);
       return {
+        beatsPerBar,
+        beatUnit,
         section: current,
         pass: at?.pass ?? 0,
         bar: at?.bar ?? 0,
@@ -845,6 +938,10 @@ export function mountDrumEditor({
     toggleClick,
     onChange: (listener) => listeners.push(listener),
     positionAt,
+    meterAt(barIndex) {
+      const at = positionAt(barIndex);
+      return (at && drums.sections[at.section]?.meter) || null;
+    },
     clickOn: () => click,
     hits(beat) {
       const at = spot(beat.barIndex, beat.beatInBar);
@@ -859,9 +956,11 @@ export function mountDrumEditor({
         }
         return [];
       }
-      const { beatsPerBar, beatUnit, swing } = store.get();
+      const heard = drums.sections[at.section] as DrumSection;
+      const { beatsPerBar, beatUnit } = meter(heard);
+      const { swing } = store.get();
       const sounding = { ...beat, beatInBar: at.beat };
-      return drumHits(drums.sections[at.section] as DrumSection, at.bar, sounding, {
+      return drumHits(heard, at.bar, sounding, {
         beatsPerBar,
         beatUnit,
         swing,

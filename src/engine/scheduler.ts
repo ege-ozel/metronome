@@ -23,8 +23,9 @@ export interface Pattern {
   /** Clicks per beat interval: 1 = just the beat, 2/3/4/8 = 8th/triplet/16th/32nd clicks. */
   subdivision: Subdivision;
   /** Pulses per felt beat: 1 for simple meters, 3 for compound meters (BPM is the dotted quarter,
-   *  each pulse an eighth). */
-  pulsesPerBeat: 1 | 3;
+   *  each pulse an eighth). A drum section with its own signature scales it, so that note
+   *  lengths stay the song's: 2 for an eighth meter in a quarter song. */
+  pulsesPerBeat: number;
   /** Subdivision clicks switched off (see Settings.subOff); missing = on. */
   subOff?: readonly boolean[];
   silent?: boolean;
