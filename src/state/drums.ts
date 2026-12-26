@@ -35,7 +35,7 @@ export const DEFAULT_DRUM_SOUNDS: Record<Lane, string> = {
 };
 const MAX_SOUND_ID = 80;
 
-export type KitId = '808' | '909' | 'acoustic';
+export type KitId = '808' | '909' | 'acoustic' | 'acoustic2';
 
 /** Ready-made sets of sounds. A kit is only a way to pick six at once: what a song stores is
  *  still each drum's sound. */
@@ -55,6 +55,15 @@ export const DRUM_KITS: Record<KitId, Record<Lane, string>> = {
     hat: 'builtin:vcsl_HiHat_Close_rr1_Mid',
     openHat: 'builtin:vcsl_HiHat_HitO_rr1_Mid',
     tom: 'builtin:vcsl_TomH_HitS_v3_rr1_Mid',
+    clap: 'builtin:vcsl_Clap_rr1',
+  },
+  // Virtuosity Drums (CC0). It has no clap, so this kit shares the VCSL one.
+  acoustic2: {
+    kick: 'builtin:virt_kick',
+    snare: 'builtin:virt_snare',
+    hat: 'builtin:virt_hat_closed',
+    openHat: 'builtin:virt_hat_open',
+    tom: 'builtin:virt_tom',
     clap: 'builtin:vcsl_Clap_rr1',
   },
 };

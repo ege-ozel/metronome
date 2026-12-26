@@ -32,7 +32,7 @@ describe('renderClick', () => {
       'builtin:wood',
       'builtin:beep',
     ]);
-    expect(ids.length).toBe(4 + 56);
+    expect(ids.length).toBe(4 + 61);
   });
 
   it('points every file-backed built-in at a WAV that exists in public/sounds', () => {

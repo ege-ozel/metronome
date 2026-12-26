@@ -6,8 +6,8 @@ const shipped = Object.keys(import.meta.glob('../../public/sounds/*.wav'));
 const fresh = (): Drums => ({ sections: [] });
 
 describe('drum kits', () => {
-  it('offers 808, 909 and acoustic', () => {
-    expect(Object.keys(DRUM_KITS)).toEqual(['808', '909', 'acoustic']);
+  it('offers 808, 909 and two acoustic kits', () => {
+    expect(Object.keys(DRUM_KITS)).toEqual(['808', '909', 'acoustic', 'acoustic2']);
   });
 
   it.each(Object.entries(DRUM_KITS))('%s has a shipped sound for every drum', (_id, kit) => {

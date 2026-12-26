@@ -148,6 +148,11 @@ export const BUILTIN_SOUNDS: Record<string, BuiltinSound> = {
     'drums',
   ),
   'builtin:vcsl_HiHat_HitO_rr1_Mid': fileSound('Hi-hat Open', 'vcsl_HiHat_HitO_rr1_Mid', 'drums'),
+  'builtin:virt_kick': fileSound('Kick 2', 'virt_kick', 'drums'),
+  'builtin:virt_snare': fileSound('Snare 2', 'virt_snare', 'drums'),
+  'builtin:virt_hat_closed': fileSound('Hi-hat Closed 3', 'virt_hat_closed', 'drums'),
+  'builtin:virt_hat_open': fileSound('Hi-hat Open 2', 'virt_hat_open', 'drums'),
+  'builtin:virt_tom': fileSound('Tom High 2', 'virt_tom', 'drums'),
   'builtin:vcsl_Snare2_HitSN_v5_rr1_Mid': fileSound(
     'Snare',
     'vcsl_Snare2_HitSN_v5_rr1_Mid',
