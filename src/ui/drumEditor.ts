@@ -727,7 +727,7 @@ export function mountDrumEditor({
   }
 
   const renderPlayButton = (): void => {
-    playButton.textContent = engine.running ? '■' : '▶';
+    playButton.classList.toggle('is-playing', engine.running);
     playButton.setAttribute('aria-label', t(engine.running ? 'drums.stop' : 'drums.play'));
   };
 

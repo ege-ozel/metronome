@@ -3525,7 +3525,21 @@ html.depth-25d .knob {
   border: 2px solid var(--accent-color);
   background: transparent;
   color: var(--accent-color);
-  font-size: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.drum-play svg {
+  width: 28px;
+  height: 28px;
+  fill: currentColor;
+}
+.drum-play .icon-stop,
+.drum-play.is-playing .icon-play {
+  display: none;
+}
+.drum-play.is-playing .icon-stop {
+  display: block;
 }
 
 .drum-scroll {
