@@ -35,6 +35,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // autoUpdate only sets these two itself when injectRegister is left on automatic. Without
+        // them a new version waits until every window is closed, and onNeedReload never fires.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
         // Built-in sounds are not precached (about 1.9 MB). Each one is fetched on first use and
         // kept here, so it works offline afterwards without a large first-visit download.
