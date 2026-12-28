@@ -2,7 +2,10 @@ import { format, getLanguage, t } from '../i18n/i18n';
 import { byId } from './dom';
 import type { UpdateChecker } from './pwaUpdate';
 
-/** The menu's "Check for updates" button, its answer, and the date of the running version. */
+/**
+ * The menu's "Check for updates" button, its answer, and the date of the running version. A new
+ * version that arrives during playback also puts a dot on the menu button until it is loaded.
+ */
 export function mountUpdateRow(checker: UpdateChecker, isRunning: () => boolean): void {
   const button = byId<HTMLButtonElement>('updateBtn');
   const status = byId('updateStatus');
@@ -16,12 +19,22 @@ export function mountUpdateRow(checker: UpdateChecker, isRunning: () => boolean)
   };
 
   byId('menuBtn').addEventListener('click', () => {
-    status.textContent = '';
+    status.textContent = checker.isReady()
+      ? t(isRunning() ? 'update.waiting' : 'update.ready')
+      : '';
     showVersion();
   });
   // The language can be changed with the menu open.
   byId('menuDrawer').addEventListener('click', () => {
     showVersion();
+  });
+
+  checker.onReady(() => {
+    const menuBtn = byId('menuBtn');
+    byId('updateDot').hidden = false;
+    // Through the data attribute, so a language change keeps the longer label.
+    menuBtn.dataset.i18nAriaLabel = 'menu.ariaLabelUpdate';
+    menuBtn.setAttribute('aria-label', t('menu.ariaLabelUpdate'));
   });
 
   button.addEventListener('click', async () => {

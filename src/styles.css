@@ -571,6 +571,22 @@ output {
   position: absolute;
   inset: -4px;
 }
+/* A new version is ready (src/ui/updateRow.ts). The page-coloured ring keeps it apart from the
+   button's own border, which has the same colour. */
+.update-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--select);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+}
+.update-dot[hidden] {
+  display: none;
+}
 .header-btn svg {
   width: 20px;
   height: 20px;

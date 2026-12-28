@@ -23,6 +23,7 @@ export interface UpdateCheckerDeps {
 export function createUpdateChecker(deps: UpdateCheckerDeps) {
   let registration: UpdateRegistration | null = null;
   let ready = false;
+  const readyListeners: (() => void)[] = [];
 
   async function ask(): Promise<UpdateResult> {
     if (!registration) return 'failed';
@@ -44,7 +45,13 @@ export function createUpdateChecker(deps: UpdateCheckerDeps) {
     },
     /** The new version has taken over and is waiting for a reload. */
     markReady(): void {
+      if (ready) return;
       ready = true;
+      for (const listener of readyListeners) listener();
+    },
+    isReady: () => ready,
+    onReady(listener: () => void): void {
+      readyListeners.push(listener);
     },
     async check(): Promise<UpdateResult> {
       if (!ready) return ask();

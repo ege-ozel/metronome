@@ -53,6 +53,17 @@ describe('update checker', () => {
     expect(await checker.check()).toBe('failed');
   });
 
+  it('announces a ready version once', () => {
+    const { checker } = setup();
+    const listener = vi.fn();
+    checker.onReady(listener);
+    expect(checker.isReady()).toBe(false);
+    checker.markReady();
+    checker.markReady();
+    expect(checker.isReady()).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('reloads for a downloaded version once nothing is playing', async () => {
     const { checker, registration, state, reload } = setup({ running: true });
     checker.attach(registration);
