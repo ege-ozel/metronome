@@ -3846,13 +3846,63 @@ html.depth-25d .knob {
   bottom: 0;
   right: 0;
 }
-/* A switch that is on is filled, so it reads at a glance. */
+/* A button that is on is the same turned metal as the nudge buttons and the knob, pressed in, so
+   it reads at a glance next to the dark ones. */
+:root {
+  --on-metal:
+    radial-gradient(ellipse at 28% 0%, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 55%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgb(255 255 255 / 0.12) 0px,
+      rgb(255 255 255 / 0.12) 0.6px,
+      rgb(0 0 0 / 0.1) 0.6px,
+      rgb(0 0 0 / 0.1) 1.8px
+    ),
+    conic-gradient(
+      from 210deg,
+      var(--select),
+      var(--brass),
+      var(--select),
+      var(--brass),
+      var(--select),
+      var(--select)
+    );
+  --on-metal-edge: color-mix(in srgb, var(--brass) 70%, transparent);
+  --on-metal-ink: #0c100d;
+  --on-metal-shadow:
+    inset 0 2px 4px rgb(0 0 0 / 0.38), inset 0 -1px 0 rgb(255 255 255 / 0.28),
+    0 0 10px var(--accent-glow);
+}
+:root[data-theme="light"] {
+  --on-metal:
+    radial-gradient(ellipse at 28% 0%, rgb(255 255 255 / 0.6), rgb(255 255 255 / 0) 55%),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgb(255 255 255 / 0.16) 0px,
+      rgb(255 255 255 / 0.16) 0.6px,
+      rgb(70 35 10 / 0.09) 0.6px,
+      rgb(70 35 10 / 0.09) 1.8px
+    ),
+    conic-gradient(from 210deg, #cf935f, #f3d3ae, #dda271, #f3d3ae, #cf935f, #cf935f);
+  --on-metal-edge: #9a6231;
+  --on-metal-ink: #3b1f08;
+  --on-metal-shadow:
+    inset 0 2px 4px rgb(90 50 15 / 0.32), inset 0 -1px 0 rgb(255 255 255 / 0.6),
+    0 1px 3px rgb(60 50 30 / 0.16);
+}
 .stage .drum-corner[aria-pressed="true"],
-.drum-sheet .chip[aria-pressed="true"] {
-  background: var(--accent-color);
-  border-color: var(--accent-color);
-  color: var(--bg);
-  box-shadow: 0 0 10px var(--accent-glow);
+.sheet .chip[aria-pressed="true"],
+:root .switch.switch[aria-checked="true"] {
+  background: var(--on-metal);
+  background-clip: padding-box;
+  border-color: var(--on-metal-edge);
+  color: var(--on-metal-ink);
+  box-shadow: var(--on-metal-shadow);
+}
+:root .switch.switch[aria-checked="true"] .switch-knob {
+  background: #14130d;
+  color: var(--brass);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
 }
 
 /* Which colour is which drum, between the two lower buttons. */
