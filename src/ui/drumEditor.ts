@@ -44,6 +44,7 @@ import {
   strokeValue,
   tapBeat,
 } from '../state/drums';
+import { type MeterChange, meterChange, rhythmFor } from '../state/meterChange';
 import { type MidiDrums, MidiError, midiDrums } from '../state/midiImport';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
@@ -145,6 +146,8 @@ export interface DrumEditor {
   meterAt(barIndex: number): SectionMeter | null;
   clickOn(): boolean;
   hits(beat: BeatEvent): DrumHit[];
+  /** The song's own signature was changed from `before`: says what that did to the drums shown. */
+  songMeterChanged(before: SectionMeter): void;
   /** The transport started or stopped. */
   sync(): void;
 }
@@ -234,6 +237,10 @@ export function mountDrumEditor({
   const meter = (of: DrumSection = section()): SectionMeter => meterOf(of, store.get());
   /** What the shown section was before a rhythm was picked for it. */
   let undo: { index: number; before: DrumSection } | null = null;
+  /** What the last change of signature did, until something else is done. */
+  let note: { of: DrumSection; meter: SectionMeter; change: MeterChange } | null = null;
+  const noteText = byId('drumMeterText');
+  const noteRhythm = byId<HTMLButtonElement>('drumMeterRhythm');
   const meterSelect = byId<HTMLSelectElement>('drumMeter');
   const undoButton = byId<HTMLButtonElement>('drumUndoBtn');
   const brushButtons = [
@@ -398,6 +405,7 @@ export function mountDrumEditor({
       ? structuredClone(existing)
       : { sections: [emptySection(format('drums.section', { n: 1 }))] };
     undo = null;
+    note = null;
     selected = 0;
     shownBar = 0;
     loop = false;
@@ -473,6 +481,7 @@ export function mountDrumEditor({
   };
 
   const change = (): void => {
+    note = null;
     save(drums);
     render();
     changed();
@@ -584,6 +593,7 @@ export function mountDrumEditor({
     );
     if (document.activeElement !== nameInput) nameInput.value = current.name;
     renderMeter(s);
+    renderNote();
     undoButton.hidden = undo?.index !== selected;
     barsButton.textContent = format('drums.bars', { n: current.bars });
     repeatText.textContent = `×${current.repeat}`;
@@ -636,6 +646,34 @@ export function mountDrumEditor({
     meterSelect.value = own ? meterText(own) : '';
   }
 
+  const describe = ({ meter: now, change }: NonNullable<typeof note>): string => {
+    const { beatsPerBar, beatUnit } = now;
+    const n = stepsPerBar(beatsPerBar, beatUnit);
+    const squares = format('drums.meterNow', { sig: `${beatsPerBar}/${beatUnit}`, n });
+    if (change.kind === 'empty') return squares;
+    return `${squares} ${format(`drums.meter.${change.kind}`, { n: 'n' in change ? change.n : 0 })}`;
+  };
+
+  /** What the new signature did, and the ready-made rhythm for it, if there is one. */
+  function renderNote(): void {
+    // While playing, the view may have moved on to another section.
+    const shown = note?.of === section() ? note : null;
+    const rhythm = shown && rhythmFor(shown.meter);
+    noteText.textContent = shown ? describe(shown) : '';
+    noteRhythm.hidden = !rhythm;
+    noteRhythm.textContent = rhythm ? format('drums.loadRhythm', { name: rhythm.name }) : '';
+  }
+
+  const noteFor = (of: DrumSection, before: SectionMeter): typeof note => {
+    const now = meter(of);
+    if (meterText(now) === meterText(before)) return null;
+    const [from, to] = [before, now].map((m) => stepsPerBar(m.beatsPerBar, m.beatUnit)) as [
+      number,
+      number,
+    ];
+    return { of, meter: now, change: meterChange(of, from, to) };
+  };
+
   /** One button per beat of the shown bar. */
   function renderBeats(): void {
     const { beatsPerBar } = meter();
@@ -680,6 +718,11 @@ export function mountDrumEditor({
     shownBar = 0;
     change();
   };
+
+  noteRhythm.addEventListener('click', () => {
+    const rhythm = note && rhythmFor(note.meter);
+    if (rhythm) use(rhythm);
+  });
 
   /** The first bar of a rhythm in miniature: a row for each drum it uses, kick at the bottom. */
   const preview = (lanes: DrumSection['lanes'], steps: number): SVGSVGElement => {
@@ -761,10 +804,7 @@ export function mountDrumEditor({
         return [
           heading,
           ...DRUM_EXAMPLES.filter((example) => example.group === group).map((example) =>
-            rhythmRow(example.name, example, () => {
-              const { name, bars, lanes, meter: own } = example;
-              use({ name, bars, repeat: 1, lanes: { ...lanes }, meter: own });
-            }),
+            rhythmRow(example.name, example, () => use(example)),
           ),
         ];
       }),
@@ -879,6 +919,8 @@ export function mountDrumEditor({
     paint(el, lane, step);
     undo = null;
     undoButton.hidden = true;
+    note = null;
+    renderNote();
   };
   const strokeFrom = (el: HTMLElement): number =>
     strokeValue(section().lanes[el.dataset.lane as Lane], Number(el.dataset.step), brush);
@@ -975,6 +1017,7 @@ export function mountDrumEditor({
       (m) => meterText(m) === meterSelect.value,
     );
     const { beatsPerBar, beatUnit } = store.get();
+    const before = meter();
     clearRange();
     if (!picked || (!picked.groups && meterText(picked) === `${beatsPerBar}/${beatUnit}`)) {
       delete section().meter;
@@ -982,6 +1025,8 @@ export function mountDrumEditor({
     undo = null;
     shownBar = 0;
     change();
+    note = noteFor(section(), before);
+    renderNote();
   });
   undoButton.addEventListener('click', () => {
     if (!undo) return;
@@ -1006,7 +1051,10 @@ export function mountDrumEditor({
   );
   byId('drumCopyBtn').addEventListener('click', () => insert(structuredClone(section())));
   const select = (i: number): void => {
-    if (i !== selected) clearRange();
+    if (i !== selected) {
+      clearRange();
+      note = null;
+    }
     selected = i;
     shownBar = 0;
     follow = false;
@@ -1254,6 +1302,18 @@ export function mountDrumEditor({
         beatUnit,
         swing,
       });
+    },
+    songMeterChanged(before) {
+      note = null;
+      if (!onStage) return;
+      const beat = engine.running
+        ? engine.timeline.beatAt(engine.heardTime(store.get().syncOffsetMs))
+        : null;
+      const shown = drums.sections[positionAt(beat?.barIndex ?? 0)?.section ?? 0];
+      if (!shown || shown.meter) return;
+      note = noteFor(shown, before);
+      // The line itself waits in the editor.
+      if (note && note.change.kind !== 'empty') toast(describe(note));
     },
     sync,
   };

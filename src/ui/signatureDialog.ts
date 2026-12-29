@@ -13,7 +13,14 @@ import { byId, closeOnBackdropClick, updateRangeFill } from './dom';
 import { mountHoldRepeat } from './holdRepeat';
 import { mountIntegerInput } from './numericInput';
 
-export function mountSignatureDialog({ store }: { store: Store<Settings> }): void {
+export function mountSignatureDialog({
+  store,
+  onChanged,
+}: {
+  store: Store<Settings>;
+  /** The dialog was closed with another signature than it was opened with. */
+  onChanged: (before: Pick<Settings, 'beatsPerBar' | 'beatUnit'>) => void;
+}): void {
   const dialog = byId<HTMLDialogElement>('signatureDialog');
   const beatsValue = byId<HTMLInputElement>('beatsValue');
   const beatsClickableToggle = byId<HTMLButtonElement>('beatsClickableToggle');
@@ -94,9 +101,15 @@ export function mountSignatureDialog({ store }: { store: Store<Settings> }): voi
     bottomWheel.set(store.get().beatUnit);
   });
 
+  let opened = store.get();
   byId('signatureBtn').addEventListener('click', () => {
+    opened = store.get();
     dialog.showModal();
     updatePresetsFade();
+  });
+  dialog.addEventListener('close', () => {
+    const { beatsPerBar, beatUnit } = store.get();
+    if (beatsPerBar !== opened.beatsPerBar || beatUnit !== opened.beatUnit) onChanged(opened);
   });
   closeOnBackdropClick(dialog);
 

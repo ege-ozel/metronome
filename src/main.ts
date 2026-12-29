@@ -624,7 +624,7 @@ const showDrums = (): void => {
 };
 mountVizSwitch({ store, enterDrums: showDrums, leaveDrums: () => drumEditor?.hide() });
 mountControls({ store, toggle: transport.toggle });
-mountSignatureDialog({ store });
+mountSignatureDialog({ store, onChanged: (before) => drumEditor?.songMeterChanged(before) });
 mountPolyrhythmControls({ store });
 mountBarCounterDialog({ store, toast });
 mountTrainerDialog({ store, startBpm: () => chosenTempo.bpm });

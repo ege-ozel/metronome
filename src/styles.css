@@ -3577,6 +3577,15 @@ html.depth-25d .knob {
   --fade-more: 40px;
 }
 
+/* What a new signature did, under it; takes no room while empty. */
+.drum-note [role="status"] {
+  color: var(--muted);
+  font-size: 12px;
+}
+.drum-note:has([role="status"]:empty) {
+  margin: 0;
+}
+
 .drum-grid {
   /* Columns taken by the drums' names, before the squares. */
   --names: 1;
