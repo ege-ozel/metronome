@@ -14,7 +14,9 @@ IndexedDB.
 
 Opening a MIDI file can cut it into sections of 1, 2, 4, 8 or 16 bars (at most 64 sections), and
 the drum circle keeps one size across a song. Checked in the browser with the Memento Mori drum
-MIDI (the owner's Downloads folder); not heard by ear.
+MIDI (the owner's Downloads folder); not heard by ear. A drum song's track can now be a whole song
+(10 minutes, 100 MB), is heard past the end of the pattern, and MIDI import can keep the silent
+bars at the start so the two line up.
 
 ## Training modes (2026-12-24)
 

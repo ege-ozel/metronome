@@ -59,3 +59,17 @@ describe('sections of several bars', () => {
     expect(usedLanes({ sections: [a, b] })).toEqual(['kick', 'hat']);
   });
 });
+
+describe('the start of a full song', () => {
+  it('keeps the silent bars before the first hit when asked', () => {
+    const { sections } = sectionsFromHits(kicks(8), 16, name, 4, true);
+    expect(sections.map((s) => [s.bars, s.repeat, s.lanes.kick])).toEqual([
+      [4, 2, ''],
+      [1, 1, '1'],
+    ]);
+  });
+
+  it('starts at the first hit otherwise', () => {
+    expect(sectionsFromHits(kicks(8), 16, name, 4).sections).toHaveLength(1);
+  });
+});

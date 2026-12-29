@@ -165,6 +165,8 @@ export function sectionsFromHits(
   perBar: number,
   sectionName: (n: number) => string,
   barsEach = 1,
+  /** Start at the file's first bar, not at the first hit, so a full song stays on its track. */
+  keepLead = false,
 ): { sections: DrumSection[]; droppedBars: number } {
   const bars = new Map<number, Record<Lane, number[]>>();
   let firstBar = Number.POSITIVE_INFINITY;
@@ -188,7 +190,7 @@ export function sectionsFromHits(
   const sections: DrumSection[] = [];
   let previous = '';
   let droppedBars = 0;
-  for (let bar = firstBar; bar <= lastBar; bar += barsEach) {
+  for (let bar = keepLead ? 0 : firstBar; bar <= lastBar; bar += barsEach) {
     const section = emptySection(sectionName(sections.length + 1));
     section.bars = Math.min(barsEach, lastBar - bar + 1);
     for (const lane of LANES) {
@@ -218,6 +220,7 @@ export function midiDrums(
   bytes: Uint8Array,
   sectionName: (n: number) => string,
   barsEach = 1,
+  keepLead = false,
 ): MidiDrums {
   const { ticksPerQuarter, quarterBpm, signature, notes } = parse(bytes);
   const onDrums = notes.filter((n) => n.channel === DRUM_CHANNEL);
@@ -248,7 +251,7 @@ export function midiDrums(
     hits.push({ step: Math.round(tick / (ticksPerQuarter / 4)), lane, value });
   }
   if (!hits.length) throw new MidiError('noDrums');
-  const { sections, droppedBars } = sectionsFromHits(hits, perBar, sectionName, barsEach);
+  const { sections, droppedBars } = sectionsFromHits(hits, perBar, sectionName, barsEach, keepLead);
 
   return {
     // MIDI counts tempo in quarters. The app counts it in beats of the signature, and in dotted
