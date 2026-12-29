@@ -3,7 +3,7 @@ import { type DrumHit, drumHits } from '../engine/drumPlayer';
 import type { BeatEvent } from '../engine/scheduler';
 import { clampBpm, swungPosition } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
-import { DetectError, detectDrums, MAX_LOOP_SECONDS } from '../sounds/drumDetect';
+import { DetectError, detectDrums } from '../sounds/drumDetect';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
@@ -34,6 +34,7 @@ import {
   MAX_SECTIONS,
   meterOf,
   moveSection,
+  nextBars,
   paintStep,
   type SectionMeter,
   setKit,
@@ -44,6 +45,7 @@ import {
   stepValue,
   strokeValue,
   tapBeat,
+  usedLanes,
 } from '../state/drums';
 import { type MeterChange, meterChange, rhythmFor } from '../state/meterChange';
 import { type MidiDrums, MidiError, midiDrums } from '../state/midiImport';
@@ -101,6 +103,9 @@ const ROWS: readonly Lane[] = [...LANES].reverse();
 const MAX_MIDI_BYTES = 1_000_000;
 /** A minute of uncompressed stereo is about 17 MB. */
 const MAX_AUDIO_BYTES = 30_000_000;
+/** A whole song: ten minutes, which as CD-quality WAV is about this much. */
+const MAX_TRACK_BYTES = 100_000_000;
+const MAX_TRACK_SECONDS = 600;
 /** Time for the last hits to ring out before the transport stops after the song's end. */
 const TAIL_SECONDS = 0.4;
 
@@ -110,6 +115,8 @@ export interface DrumView {
   bar: number;
   /** Null when the song has a single section. */
   nextName: string | null;
+  /** Drums written anywhere in the song, so the figure keeps one size. */
+  songLanes: readonly Lane[];
   /** No step written yet. */
   empty: boolean;
   stepsPerBar: number;
@@ -191,6 +198,25 @@ export function mountDrumEditor({
   const barsButton = byId<HTMLButtonElement>('drumBarsBtn');
   const repeatText = byId('drumRepeat');
   const barSwitch = byId('drumBarSwitch');
+  /** One button per bar of the shown section. */
+  const renderBarSwitch = (bars: number): void => {
+    barSwitch.hidden = bars === 1;
+    if (barSwitch.childElementCount !== bars) {
+      barSwitch.replaceChildren(
+        ...Array.from({ length: bars }, (_, i) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'chip';
+          button.dataset.bar = String(i);
+          button.textContent = String(i + 1);
+          return button;
+        }),
+      );
+    }
+    for (const button of barSwitch.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.bar) === shownBar));
+    }
+  };
   const loopButton = byId<HTMLButtonElement>('drumLoopBtn');
   const repeatSongButton = byId<HTMLButtonElement>('drumSongRepeatBtn');
   const clickButton = byId<HTMLButtonElement>('drumClickBtn');
@@ -288,6 +314,8 @@ export function mountDrumEditor({
   const tracks = new TrackStore();
   /** The decoded track of the shown song, and which one it is. */
   let trackAudio: { id: string; buffer: AudioBuffer } | null = null;
+  /** When the song last began, on the audio clock: a track still decoding then joins there. */
+  let songStartedAt: number | null = null;
   let patternMuted = false;
   let trackMuted = false;
 
@@ -302,7 +330,17 @@ export function mountDrumEditor({
         if (!bytes) throw new Error('missing');
         const buffer = await engine.ctx.decodeAudioData(bytes);
         // Another song may have been opened while this one was decoding.
-        if (drums.track?.id === wanted) trackAudio = { id: wanted, buffer };
+        if (drums.track?.id !== wanted) return;
+        trackAudio = { id: wanted, buffer };
+        if (engine.running && songStartedAt !== null && !looping() && !offTempo()) {
+          const now = engine.ctx.currentTime;
+          const late = Math.max(0, now - songStartedAt);
+          if (late < buffer.duration) {
+            engine.playTrack(buffer, Math.max(now, songStartedAt), late);
+          }
+        }
+        renderTrack();
+        changed();
       })
       .catch(() => {
         if (drums.track?.id === wanted) toast(t('drums.trackMissing'));
@@ -320,6 +358,7 @@ export function mountDrumEditor({
       track.name,
       track.note,
       origin && t(origin === 'detected' ? 'drums.originDetected' : 'drums.originEdited'),
+      trackAudio?.id !== track.id && t('drums.trackLoading'),
       offTempo() && format('drums.trackTempo', { bpm: track.bpm }),
     ]
       .filter(Boolean)
@@ -349,13 +388,15 @@ export function mountDrumEditor({
     const [own, keep] = [drums, save];
     const id = `track:${crypto.randomUUID()}`;
     try {
-      if (file.size > MAX_AUDIO_BYTES) throw new DetectError('tooLong');
+      if (file.size > MAX_TRACK_BYTES) throw new DetectError('tooLong');
       const bytes = await file.arrayBuffer();
       const buffer = await engine.ctx.decodeAudioData(bytes.slice(0));
-      if (buffer.duration > MAX_LOOP_SECONDS) throw new DetectError('tooLong');
+      if (buffer.duration > MAX_TRACK_SECONDS) throw new DetectError('tooLong');
       await tracks.put(id, bytes).catch(() => {
         throw new Error('store');
       });
+      // Asks the browser not to clear it on its own when space runs short.
+      void navigator.storage?.persist?.().catch(() => {});
       const name = file.name.replace(/\.[^.]+$/, '').slice(0, MAX_TRACK_TEXT);
       own.track = { id, name, note: '', bpm: store.get().bpm };
       keep(own);
@@ -364,7 +405,7 @@ export function mountDrumEditor({
       render();
       changed();
     } catch (error) {
-      if (error instanceof DetectError) toast(t('drums.audioTooLong'));
+      if (error instanceof DetectError) toast(t('drums.trackTooLong'));
       else if (error instanceof Error && error.message === 'store') toast(t('drums.trackNotSaved'));
       else toast(t('drums.audioInvalid'));
     }
@@ -592,7 +633,9 @@ export function mountDrumEditor({
     try {
       if (file.size > MAX_MIDI_BYTES) throw new MidiError('invalid');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      part = midiDrums(bytes, (n) => format('drums.section', { n }));
+      const barsEach = Number(byId<HTMLSelectElement>('drumMidiBars').value) || 1;
+      const keepLead = byId<HTMLInputElement>('drumMidiLead').checked;
+      part = midiDrums(bytes, (n) => format('drums.section', { n }), barsEach, keepLead);
     } catch (error) {
       const empty = error instanceof MidiError && error.reason === 'noDrums';
       toast(t(empty ? 'drums.midiNoDrums' : 'drums.midiInvalid'));
@@ -693,6 +736,20 @@ export function mountDrumEditor({
     showCut();
   }
 
+  /** The section last scrolled to, so that a redraw does not undo the user's own scrolling. */
+  let revealed = -1;
+  /** Scrolls the list of sections, and only it, to the one shown. */
+  const revealSection = (): void => {
+    const chip = chips.children[selected] as HTMLElement | undefined;
+    if (!chip || revealed === selected) return;
+    revealed = selected;
+    const bottom = chip.offsetTop + chip.offsetHeight;
+    if (chip.offsetTop < chips.scrollTop) chips.scrollTop = chip.offsetTop;
+    else if (bottom > chips.scrollTop + chips.clientHeight) {
+      chips.scrollTop = bottom - chips.clientHeight;
+    }
+  };
+
   function render(): void {
     if (!dialog.open) return;
     const s = store.get();
@@ -720,16 +777,14 @@ export function mountDrumEditor({
         return chip;
       }),
     );
+    revealSection();
     if (document.activeElement !== nameInput) nameInput.value = current.name;
     renderMeter(s);
     renderNote();
     undoButton.hidden = undo?.index !== selected;
     barsButton.textContent = format('drums.bars', { n: current.bars });
     repeatText.textContent = `×${current.repeat}`;
-    barSwitch.hidden = current.bars === 1;
-    for (const button of barSwitch.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.bar) === shownBar));
-    }
+    renderBarSwitch(current.bars);
     const playing = kitOf(drums);
     for (const button of kitButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.kit === playing));
@@ -990,7 +1045,10 @@ export function mountDrumEditor({
     cancelAnimationFrame(frame);
     clearTimeout(endTimer);
     endTimer = undefined;
-    if (!engine.running) shift = 0;
+    if (!engine.running) {
+      shift = 0;
+      songStartedAt = null;
+    }
     if (!dialog.open) return;
     renderPlayButton();
     if (engine.running) frame = requestAnimationFrame(tick);
@@ -1290,7 +1348,7 @@ export function mountDrumEditor({
     change();
   });
   barsButton.addEventListener('click', () => {
-    section().bars = section().bars === 1 ? 2 : 1;
+    section().bars = nextBars(section().bars);
     change();
   });
   for (const [id, delta] of [
@@ -1310,13 +1368,13 @@ export function mountDrumEditor({
       store.set({ bpm: clampBpm(store.get().bpm + delta) });
     });
   }
-  for (const button of barSwitch.querySelectorAll('button')) {
-    button.addEventListener('click', () => {
-      shownBar = Number(button.dataset.bar);
-      follow = false;
-      render();
-    });
-  }
+  barSwitch.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest('button');
+    if (!button) return;
+    shownBar = Number(button.dataset.bar);
+    follow = false;
+    render();
+  });
   loopButton.addEventListener('click', () => {
     if (loop) leaveLoop();
     loop = !loop;
@@ -1402,6 +1460,7 @@ export function mountDrumEditor({
         bar: at?.bar ?? 0,
         nextName: drums.sections.length > 1 ? next.name : null,
         empty: !hasHits(drums),
+        songLanes: usedLanes(drums),
         stepsPerBar: stepsPerBar(beatsPerBar, beatUnit),
         playing: at !== null,
       };
@@ -1423,7 +1482,9 @@ export function mountDrumEditor({
       if (!at) {
         // The first beat past the end: stop when it is heard, after the last hits ring out.
         if (active() && beat.barIndex >= 0 && !endTimer) {
-          const wait = Math.max(0, beat.time - engine.ctx.currentTime) + TAIL_SECONDS;
+          // A track longer than the pattern is heard to its end.
+          const end = Math.max(beat.time, engine.trackEndsAt ?? 0);
+          const wait = Math.max(0, end - engine.ctx.currentTime) + TAIL_SECONDS;
           endTimer = setTimeout(() => {
             endTimer = undefined;
             if (engine.running) void toggle();
@@ -1435,9 +1496,14 @@ export function mountDrumEditor({
       const { beatsPerBar, beatUnit } = meter(heard);
       const { swing } = store.get();
       // Editor loops and picked beats are not the song, so the track stays out of them.
-      if (looping()) engine.stopTrack(beat.time);
-      else if (startsSong(at) && trackAudio && trackAudio.id === drums.track?.id && !offTempo()) {
-        engine.playTrack(trackAudio.buffer, beat.time);
+      if (looping()) {
+        engine.stopTrack(beat.time);
+        songStartedAt = null;
+      } else if (startsSong(at)) {
+        songStartedAt = beat.time;
+        if (trackAudio && trackAudio.id === drums.track?.id && !offTempo()) {
+          engine.playTrack(trackAudio.buffer, beat.time);
+        }
       }
       if (patternMuted && drums.track) return [];
       const sounding = { ...beat, beatInBar: at.beat };

@@ -102,7 +102,7 @@ export class AudioEngine {
   private openHat: AudioBufferSourceNode | undefined;
   private readonly getDrumHits: AudioEngineOptions['getDrumHits'];
   /** A drum song's track: the source playing now and the gain that mutes it. */
-  private track: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private track: { source: AudioBufferSourceNode; gain: GainNode; ends: number } | undefined;
   private trackMuted = false;
   private readonly active = new Set<AudioBufferSourceNode>();
   private readonly silentUnlock: HTMLAudioElement;
@@ -308,8 +308,14 @@ export class AudioEngine {
     this.track = undefined;
   }
 
-  /** Starts the track at `time` on the audio clock, ending the one still playing there. */
-  playTrack(buffer: AudioBuffer, time: number): void {
+  /** When the track now playing runs out, on the audio clock. */
+  get trackEndsAt(): number | undefined {
+    return this.track?.ends;
+  }
+
+  /** Starts the track at `time` on the audio clock, `offset` seconds into it, ending the one
+   *  still playing there. */
+  playTrack(buffer: AudioBuffer, time: number, offset = 0): void {
     this.stopTrack(time);
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
@@ -323,8 +329,8 @@ export class AudioEngine {
       gain.disconnect();
     };
     this.active.add(source);
-    this.track = { source, gain };
-    source.start(time);
+    this.track = { source, gain, ends: time + buffer.duration - offset };
+    source.start(time, offset);
   }
 
   stopTrack(time = this.ctx.currentTime): void {

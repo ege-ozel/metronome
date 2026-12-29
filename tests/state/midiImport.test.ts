@@ -102,10 +102,10 @@ describe('MIDI drums', () => {
     ]);
   });
 
-  it('stops at 32 sections and says how many bars were left', () => {
-    const events = Array.from({ length: 40 }, (_, i) => hit(i * 16 + (i % 2), 36));
+  it('stops at 64 sections and says how many bars were left', () => {
+    const events = Array.from({ length: 72 }, (_, i) => hit(i * 16 + (i % 2), 36));
     const song = read(events);
-    expect(song.drums.sections).toHaveLength(32);
+    expect(song.drums.sections).toHaveLength(64);
     expect(song.droppedBars).toBe(8);
   });
 

@@ -49,12 +49,12 @@ describe('drum data', () => {
     expect(sanitizeDrums({ sections: [] })).toBeUndefined();
     const out = sanitizeDrums({
       sections: [
-        { name: 'x'.repeat(99), bars: 9, repeat: 999, lanes: { kick: '1x', snare: '0100' } },
+        { name: 'x'.repeat(99), bars: 99, repeat: 999, lanes: { kick: '1x', snare: '0100' } },
         null,
-        ...Array.from({ length: 40 }, () => ({})),
+        ...Array.from({ length: 80 }, () => ({})),
       ],
     });
-    expect(out?.sections.length).toBe(32);
+    expect(out?.sections.length).toBe(64);
     expect(out?.sections[0]).toMatchObject({ bars: 1, repeat: 64 });
     expect(out?.sections[0]?.name.length).toBe(24);
     expect(out?.sections[0]?.lanes).toMatchObject({ kick: '', snare: '01' });

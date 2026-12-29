@@ -5,11 +5,15 @@ import { sanitizeTrack, type Track } from './track';
 export const LANES = ['kick', 'snare', 'hat', 'openHat', 'tom', 'clap'] as const;
 export type Lane = (typeof LANES)[number];
 
-export const MAX_SECTIONS = 32;
+export const MAX_SECTIONS = 64;
+/** The longest a section's own pattern can be. */
+export const MAX_BARS = 16;
+/** The lengths the editor's button steps through. */
+const BAR_LENGTHS = [1, 2, 4, 8, MAX_BARS];
 export const MAX_REPEAT = 64;
 export const MAX_SECTION_NAME = 24;
-/** Two bars of 16/2, the longest a lane can be. */
-const MAX_STEPS = 256;
+/** MAX_BARS bars of 16/2, the longest a lane can be. */
+const MAX_STEPS = MAX_BARS * 128;
 
 /** A time signature as far as the drums care: how many beats of which note, and how they group. */
 export interface SectionMeter {
@@ -95,7 +99,8 @@ export function sanitizeMeter(raw: unknown): SectionMeter | undefined {
  *  which keeps shared links short; reading past the end gives "off". */
 export interface DrumSection {
   name: string;
-  bars: 1 | 2;
+  /** 1 to MAX_BARS; an imported song can end on an odd length. */
+  bars: number;
   repeat: number;
   lanes: Record<Lane, string>;
   /** Left out, the section is in the song's signature. */
@@ -285,7 +290,8 @@ export function sanitizeDrums(raw: unknown): Drums | undefined {
       const section = emptySection(
         typeof s.name === 'string' ? s.name.slice(0, MAX_SECTION_NAME) : '',
       );
-      section.bars = s.bars === 2 ? 2 : 1;
+      const bars = Number(s.bars);
+      section.bars = Number.isInteger(bars) && bars >= 1 && bars <= MAX_BARS ? bars : 1;
       const repeat = Math.round(Number(s.repeat));
       section.repeat = Number.isFinite(repeat) ? Math.min(MAX_REPEAT, Math.max(1, repeat)) : 1;
       const lanes = (s.lanes ?? {}) as Record<string, unknown>;
@@ -341,4 +347,14 @@ export function songBarOf(drums: Drums, section: number, bar: number): number {
   const before = drums.sections.slice(0, section).reduce((sum, s) => sum + s.bars * s.repeat, 0);
   const own = drums.sections[section];
   return own ? before + (bar % (own.bars * own.repeat)) : before;
+}
+
+/** The length after `bars` on the editor's button. */
+export function nextBars(bars: number): number {
+  return BAR_LENGTHS.find((n) => n > bars) ?? 1;
+}
+
+/** The drums written anywhere in the song. */
+export function usedLanes({ sections }: Drums): Lane[] {
+  return LANES.filter((lane) => sections.some((s) => /[1-3]/.test(s.lanes[lane])));
 }
