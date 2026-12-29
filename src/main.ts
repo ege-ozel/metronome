@@ -6,7 +6,7 @@ import { SoundLibrary } from './sounds/soundLibrary';
 import { SoundStore } from './sounds/soundStore';
 import { isIdleTooLong } from './state/autoStop';
 import { barCounterFinished, formatBarCounter, formatIdleBarCounter } from './state/barCounter';
-import { meterLevels, pulsesFor } from './state/drums';
+import { barPattern } from './state/barPattern';
 import { addPractice, loadLog, PracticeSession, saveLog } from './state/practiceLog';
 import { formatTimeLeft, practiceProgressPercent } from './state/practiceTimer';
 import {
@@ -21,7 +21,7 @@ import {
   toggleSub,
 } from './state/settings';
 import { createStore } from './state/store';
-import { ChosenTempo, isSilentBar } from './state/trainer';
+import { ChosenTempo } from './state/trainer';
 import { mountBarCounterDialog } from './ui/barCounterDialog';
 import { mountClickFx } from './ui/clickFx';
 import { mountControls } from './ui/controls';
@@ -160,44 +160,14 @@ const engine = new AudioEngine({
       cachedSettings = s;
       cachedPattern = patternFromSettings(s);
     }
-    // Count-in: a plain click on every beat at the chosen tempo.
-    if (barIndex < 0) {
-      return {
-        ...cachedPattern,
-        levels: cachedPattern.levels.map((_, i) => (i === 0 ? 'accent' : 'normal')),
-        subdivision: 1,
-      };
-    }
-    // Drum playback: no trainer; the plain click only if asked for, and not past the song's end.
-    if (drumming()) {
-      const audible = drumEditor?.clickOn() && drumEditor.positionAt(barIndex);
-      // A section with its own signature keeps the song's note lengths.
-      const meter = drumEditor?.meterAt(barIndex);
-      const pattern = meter
-        ? {
-            ...cachedPattern,
-            beatsPerBar: meter.beatsPerBar,
-            levels: meterLevels(meter),
-            pulsesPerBeat: pulsesFor(s, meter),
-            subdivision: 1 as const,
-            subOff: [],
-          }
-        : cachedPattern;
-      return audible
-        ? pattern
-        : {
-            ...pattern,
-            levels: pattern.levels.map(() => 'mute' as const),
-            subdivision: 1 as const,
-          };
-    }
-    const { speedOn, silentOn } = s.trainer;
-    if (!speedOn && !silentOn) return cachedPattern;
-    return {
-      ...cachedPattern,
-      bpm: speedOn ? chosenTempo.bpmAt(barIndex) : s.bpm,
-      silent: isSilentBar(s.trainer, barIndex),
-    };
+    // The plain click only if asked for, and not past the song's end.
+    const drums = drumming()
+      ? {
+          meter: drumEditor?.meterAt(barIndex) ?? null,
+          click: Boolean(drumEditor?.clickOn() && drumEditor.positionAt(barIndex)),
+        }
+      : null;
+    return barPattern(barIndex, cachedPattern, s, chosenTempo.bpmAt(barIndex), drums);
   },
   getCountInBars: () => store.get().trainer.countInBars,
   onRunStart: () => {
