@@ -468,9 +468,9 @@ export const translations: Record<Language, Record<string, string>> = {
     'drums.fewer': 'Tekrarı azalt',
     'drums.more': 'Tekrarı artır',
     'drums.hint':
-      'Fırça seç, kutulara dokun ya da sürükleyerek boya; aynı fırçayla tekrar dokunmak siler. Section’ı basılı tutup sürükleyerek sırala. Adını veya sesini değiştirmek için davulun adına dokun.',
+      'Fırça seç, kutulara dokun ya da sürükleyerek boya; aynı fırçayla tekrar dokunmak siler. Bölümü sıralamak için basılı tutup sürükle. Adını veya sesini değiştirmek için davulun adına dokun.',
     'drums.hintLocked':
-      'Kutular kilitli, kaydırmak ses yazmaz. Yazmak için “Kilitli” düğmesine dokun. Section’ı basılı tutup sürükleyerek sırala. Adını veya sesini değiştirmek için davulun adına dokun.',
+      'Kutular kilitli, kaydırmak ses yazmaz. Yazmak için “Kilitli” düğmesine dokun. Bölümü sıralamak için basılı tutup sürükle. Adını veya sesini değiştirmek için davulun adına dokun.',
     'drums.locked': 'Kilitli',
     'drums.unlocked': 'Kilit açık',
     'drums.lock': 'Kutuları kilitle',
@@ -532,7 +532,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'drums.loopSaved': 'Ritim saklandı: {name}',
     'drums.libraryFull': 'Ritim listesi dolu.',
     'drums.loopMeta': 'Ölçü: {bars} · {sig}',
-    'drums.meter': 'Bu section’ın ölçüsü',
+    'drums.meter': 'Bu bölümün ölçüsü',
     'drums.meterSong': 'Şarkı ({sig})',
     'drums.undoRhythm': 'Ritmi geri al',
     'drums.group.basic': 'Temel',
