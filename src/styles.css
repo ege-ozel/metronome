@@ -4004,14 +4004,12 @@ html.depth-25d .knob {
   margin: 0;
   padding: 0;
 }
-.stage p.drum-track-line {
+.side p.drum-track-line {
   display: none;
 }
-.stage[data-viz="drums"] p.drum-track-line:not([hidden]) {
+.app:has(#stage[data-viz="drums"]) .side p.drum-track-line:not([hidden]) {
   display: block;
-  position: absolute;
-  inset: 100% 0 auto;
-  margin: 4px 0 0;
+  margin: 0;
   text-align: center;
   font-size: 0.8rem;
   color: var(--muted);

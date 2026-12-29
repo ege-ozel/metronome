@@ -1,6 +1,6 @@
 # A track on a drum song (2026-12-29)
 
-Status: waiting for the owner's approval.
+Status: approved by the owner and built.
 
 ## Intent
 
