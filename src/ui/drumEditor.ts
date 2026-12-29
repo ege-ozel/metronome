@@ -717,6 +717,20 @@ export function mountDrumEditor({
     showCut();
   }
 
+  /** The section last scrolled to, so that a redraw does not undo the user's own scrolling. */
+  let revealed = -1;
+  /** Scrolls the list of sections, and only it, to the one shown. */
+  const revealSection = (): void => {
+    const chip = chips.children[selected] as HTMLElement | undefined;
+    if (!chip || revealed === selected) return;
+    revealed = selected;
+    const bottom = chip.offsetTop + chip.offsetHeight;
+    if (chip.offsetTop < chips.scrollTop) chips.scrollTop = chip.offsetTop;
+    else if (bottom > chips.scrollTop + chips.clientHeight) {
+      chips.scrollTop = bottom - chips.clientHeight;
+    }
+  };
+
   function render(): void {
     if (!dialog.open) return;
     const s = store.get();
@@ -744,6 +758,7 @@ export function mountDrumEditor({
         return chip;
       }),
     );
+    revealSection();
     if (document.activeElement !== nameInput) nameInput.value = current.name;
     renderMeter(s);
     renderNote();

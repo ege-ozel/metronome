@@ -10,6 +10,12 @@ with a line saying where the pattern came from. Checked in the browser with gene
 owner has not yet tried it with the real stem and mix. Removing a song leaves its track bytes in
 IndexedDB.
 
+## MIDI section length and a steady circle (2026-12-30)
+
+Opening a MIDI file can cut it into sections of 1, 2, 4, 8 or 16 bars (at most 64 sections), and
+the drum circle keeps one size across a song. Checked in the browser with the Memento Mori drum
+MIDI (the owner's Downloads folder); not heard by ear.
+
 ## Training modes (2026-12-24)
 
 Speed trainer and silent bars are on branch `feature/training-modes`, checked in the browser,

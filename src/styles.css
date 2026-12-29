@@ -4025,3 +4025,11 @@ html.depth-25d .knob {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* A long imported song has dozens of sections: three rows of them, then it scrolls. */
+#drumSections {
+  position: relative;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 2px;
+}
