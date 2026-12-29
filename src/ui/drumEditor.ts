@@ -163,6 +163,7 @@ export function mountDrumEditor({
   sounds,
   previewSound,
   addSong,
+  onHeardBar,
 }: {
   store: Store<Settings>;
   engine: AudioEngine;
@@ -175,6 +176,8 @@ export function mountDrumEditor({
   previewSound: PreviewSound;
   /** Makes a song of an imported drum part and opens it here; false when there is no room. */
   addSong: (name: string, part: MidiDrums) => boolean;
+  /** Bar `barIndex` is being heard while the editor is open; called on every frame of it. */
+  onHeardBar: (barIndex: number) => void;
 }): DrumEditor {
   const dialog = byId<HTMLDialogElement>('drumDialog');
   const title = byId('drumTitle');
@@ -835,6 +838,7 @@ export function mountDrumEditor({
     frame = requestAnimationFrame(tick);
     const heard = engine.heardTime(store.get().syncOffsetMs);
     const beat = engine.timeline.beatAt(heard);
+    if (beat) onHeardBar(beat.barIndex);
     const at = beat && spot(beat.barIndex, beat.beatInBar);
     if (!beat || !at) {
       lightColumn(-1);

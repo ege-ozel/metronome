@@ -25,6 +25,11 @@ describe('drum player', () => {
     expect(hits).toEqual([{ lane: 'kick', time: 10, value: 1 }]);
   });
 
+  it('plays nothing in a silent bar', () => {
+    const meter = { beatsPerBar: 4, beatUnit: 4 };
+    expect(drumHits(section, 0, { ...beat, silent: true }, meter)).toEqual([]);
+  });
+
   it('takes two steps per eighth pulse in 6/8', () => {
     const hits = drumHits(section, 0, { ...beat, beatInBar: 0 }, { beatsPerBar: 6, beatUnit: 8 });
     expect(hits.filter((h) => h.lane === 'hat').map((h) => h.time)).toEqual([10, 10.25]);

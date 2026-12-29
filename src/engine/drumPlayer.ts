@@ -9,13 +9,15 @@ export interface DrumHit {
   value: number;
 }
 
-/** The hits inside one scheduled beat, placed with the metronome's own swing rule. */
+/** The hits inside one scheduled beat, placed with the metronome's own swing rule; none in a
+ *  silent bar. */
 export function drumHits(
   section: DrumSection,
   bar: number,
-  beat: { time: number; duration: number; beatInBar: number },
+  beat: { time: number; duration: number; beatInBar: number; silent?: boolean },
   { beatsPerBar, beatUnit, swing }: { beatsPerBar: number; beatUnit: number; swing?: number },
 ): DrumHit[] {
+  if (beat.silent) return [];
   const perBeat = 16 / beatUnit >= 1 ? 16 / beatUnit : 1;
   const first = bar * stepsPerBar(beatsPerBar, beatUnit) + beat.beatInBar * perBeat;
   const hits: DrumHit[] = [];

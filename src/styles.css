@@ -3391,7 +3391,7 @@ html.depth-25d .knob {
 .trainer-btn:disabled {
   opacity: 0.45;
 }
-#viz.is-silent {
+.viz.is-silent {
   opacity: 0;
 }
 

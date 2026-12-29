@@ -23,11 +23,14 @@ export function mountDrumStage({
   engine,
   editor,
   storage,
+  onHeardBar,
 }: {
   store: Store<Settings>;
   engine: AudioEngine;
   editor: DrumEditor;
   storage: Storage | undefined;
+  /** Bar `barIndex` is being heard; called on every frame of it. */
+  onHeardBar: (barIndex: number) => void;
 }): DrumStage {
   const stage = byId('stage');
   const canvas = byId<HTMLCanvasElement>('drumViz');
@@ -69,6 +72,9 @@ export function mountDrumStage({
     const s = store.get();
     const heard = engine.heardTime(s.syncOffsetMs);
     const beat = engine.running ? engine.timeline.beatAt(heard) : null;
+    if (beat) onHeardBar(beat.barIndex);
+    // Silent bars trainer: the rings go away too, as the beat circle does.
+    canvas.classList.toggle('is-silent', beat?.silent ?? false);
     const shown = editor.view(beat?.barIndex ?? 0);
     if (!shown || size.width === 0) return;
     const perBeat = Math.max(1, 16 / shown.beatUnit);

@@ -58,8 +58,8 @@ A song gets an optional `drums` field:
 ### Playing
 
 - The same knob starts and stops. On the Drums tab the drums play; a switch adds the metronome
-  click on top. Count-in applies. Song length/loop settings, speed trainer and silent bars do not
-  apply to drum playback.
+  click on top. Count-in, speed trainer and silent bars apply; a bar is a bar of the section's
+  signature. Song length/loop settings do not apply to drum playback.
 - The song plays through once and stops; a repeat switch makes it start over.
 - A closed hat stops a ringing open hat.
 - Sounds are the bundled TR-808 samples. Accent is louder, ghost much quieter.

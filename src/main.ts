@@ -612,6 +612,8 @@ mountPracticeTimerDialog({
   },
 });
 mountMenuDrawer({ store });
+// The beat visualiser rests while the drums play: their own views move the dial along the ramp.
+const onHeardBar = (barIndex: number): void => chosenTempo.heard(barIndex);
 drumEditor = mountDrumEditor({
   store,
   engine,
@@ -627,6 +629,7 @@ drumEditor = mountDrumEditor({
     if (added) drumEditor?.open(added.name, added.drums, added.save);
     return Boolean(added);
   },
+  onHeardBar,
 });
 songs = mountSongs({
   store,
@@ -638,7 +641,7 @@ songs = mountSongs({
     if (byId('stage').dataset.viz === 'drums') showDrums();
   },
 });
-drumStage = mountDrumStage({ store, engine, editor: drumEditor, storage });
+drumStage = mountDrumStage({ store, engine, editor: drumEditor, storage, onHeardBar });
 mountPracticeLogView({
   getLog: () => {
     flushPractice();

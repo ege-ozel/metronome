@@ -29,27 +29,24 @@ export function barPattern(
       subdivision: 1,
     };
   }
-  if (drums) {
-    // A section with its own signature keeps the song's note lengths.
-    const pattern: Pattern = drums.meter
-      ? {
-          ...base,
-          beatsPerBar: drums.meter.beatsPerBar,
-          levels: meterLevels(drums.meter),
-          pulsesPerBeat: pulsesFor(s, drums.meter),
-          subdivision: 1,
-          subOff: [],
-        }
-      : base;
-    return drums.click
-      ? pattern
-      : { ...pattern, levels: pattern.levels.map(() => 'mute'), subdivision: 1 };
-  }
   const { speedOn, silentOn } = s.trainer;
-  if (!speedOn && !silentOn) return base;
-  return {
-    ...base,
-    bpm: speedOn ? rampedBpm : s.bpm,
-    silent: isSilentBar(s.trainer, barIndex),
-  };
+  const trained: Pattern =
+    speedOn || silentOn
+      ? { ...base, bpm: speedOn ? rampedBpm : s.bpm, silent: isSilentBar(s.trainer, barIndex) }
+      : base;
+  if (!drums) return trained;
+  // A section with its own signature keeps the song's note lengths.
+  const pattern: Pattern = drums.meter
+    ? {
+        ...trained,
+        beatsPerBar: drums.meter.beatsPerBar,
+        levels: meterLevels(drums.meter),
+        pulsesPerBeat: pulsesFor(s, drums.meter),
+        subdivision: 1,
+        subOff: [],
+      }
+    : trained;
+  return drums.click
+    ? pattern
+    : { ...pattern, levels: pattern.levels.map(() => 'mute'), subdivision: 1 };
 }
