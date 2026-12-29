@@ -4014,3 +4014,14 @@ html.depth-25d .knob {
   font-size: 0.8rem;
   color: var(--muted);
 }
+
+/* A section of up to sixteen bars: the bar buttons wrap. */
+#drumBarSwitch:not([hidden]) {
+  flex-wrap: wrap;
+}
+.drum-midi-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

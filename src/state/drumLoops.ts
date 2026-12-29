@@ -4,7 +4,7 @@ import { type DrumSection, LANES, MAX_SECTION_NAME, sanitizeDrums } from './drum
 export interface DrumLoop {
   id: string;
   name: string;
-  bars: 1 | 2;
+  bars: number;
   /** Sixteenths per bar of the signature it was written in. */
   stepsPerBar: number;
   lanes: DrumSection['lanes'];

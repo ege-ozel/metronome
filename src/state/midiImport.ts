@@ -158,11 +158,13 @@ export interface GridHit {
   value: number;
 }
 
-/** A section per bar from the first hit to the last, equal neighbouring bars joined. */
+/** Sections of `barsEach` bars from the first hit to the last (the last one may be shorter),
+ *  equal neighbours joined. */
 export function sectionsFromHits(
   hits: readonly GridHit[],
   perBar: number,
   sectionName: (n: number) => string,
+  barsEach = 1,
 ): { sections: DrumSection[]; droppedBars: number } {
   const bars = new Map<number, Record<Lane, number[]>>();
   let firstBar = Number.POSITIVE_INFINITY;
@@ -186,13 +188,17 @@ export function sectionsFromHits(
   const sections: DrumSection[] = [];
   let previous = '';
   let droppedBars = 0;
-  for (let bar = firstBar; bar <= lastBar; bar++) {
+  for (let bar = firstBar; bar <= lastBar; bar += barsEach) {
     const section = emptySection(sectionName(sections.length + 1));
-    const lanes = bars.get(bar);
-    if (lanes) {
-      for (const lane of LANES) section.lanes[lane] = lanes[lane].join('').replace(/0+$/, '');
+    section.bars = Math.min(barsEach, lastBar - bar + 1);
+    for (const lane of LANES) {
+      section.lanes[lane] = Array.from({ length: section.bars }, (_, i) =>
+        (bars.get(bar + i)?.[lane] ?? new Array<number>(perBar).fill(0)).join(''),
+      )
+        .join('')
+        .replace(/0+$/, '');
     }
-    const content = JSON.stringify(section.lanes);
+    const content = JSON.stringify([section.bars, section.lanes]);
     const last = sections.at(-1);
     if (last && content === previous && last.repeat < MAX_REPEAT) {
       last.repeat++;
@@ -207,8 +213,12 @@ export function sectionsFromHits(
   return { sections, droppedBars };
 }
 
-/** The file's drum part on our grid: a section per bar, equal neighbouring bars joined. */
-export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string): MidiDrums {
+/** The file's drum part on our grid, cut into sections of `barsEach` bars. */
+export function midiDrums(
+  bytes: Uint8Array,
+  sectionName: (n: number) => string,
+  barsEach = 1,
+): MidiDrums {
   const { ticksPerQuarter, quarterBpm, signature, notes } = parse(bytes);
   const onDrums = notes.filter((n) => n.channel === DRUM_CHANNEL);
   // Without the drum channel the file may as well be a melody: take it only if nearly all of it
@@ -238,7 +248,7 @@ export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string)
     hits.push({ step: Math.round(tick / (ticksPerQuarter / 4)), lane, value });
   }
   if (!hits.length) throw new MidiError('noDrums');
-  const { sections, droppedBars } = sectionsFromHits(hits, perBar, sectionName);
+  const { sections, droppedBars } = sectionsFromHits(hits, perBar, sectionName, barsEach);
 
   return {
     // MIDI counts tempo in quarters. The app counts it in beats of the signature, and in dotted

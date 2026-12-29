@@ -575,8 +575,6 @@
           <button type="button" id="drumMoreBtn" class="chip" data-i18n-aria-label="drums.more" aria-label="More repeats">+</button>
         </span>
         <span id="drumBarSwitch" class="drum-stepper" hidden>
-          <button type="button" class="chip" data-bar="0">1</button>
-          <button type="button" class="chip" data-bar="1">2</button>
         </span>
       </div>
       <div class="drum-row drum-note">
@@ -588,6 +586,16 @@
           <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" aria-controls="drumLibrary" data-i18n="drums.rhythms">Rhythms ▾</button>
           <div id="drumLibrary" hidden>
             <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save this rhythm</button>
+            <label class="drum-midi-bars sub-label">
+              <span data-i18n="drums.midiBars">Bars per section</span>
+              <select id="drumMidiBars">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="4">4</option>
+                <option value="8">8</option>
+                <option value="16">16</option>
+              </select>
+            </label>
             <button type="button" id="drumMidiBtn" class="chip" data-i18n="drums.midiOpen">Open MIDI file</button>
             <input type="file" id="drumMidiInput" accept=".mid,.midi,audio/midi" hidden />
             <button type="button" id="drumAudioBtn" class="chip" data-i18n="drums.audioOpen">Detect from audio</button>

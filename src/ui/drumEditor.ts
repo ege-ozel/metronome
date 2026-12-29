@@ -34,6 +34,7 @@ import {
   MAX_SECTIONS,
   meterOf,
   moveSection,
+  nextBars,
   paintStep,
   type SectionMeter,
   setKit,
@@ -44,6 +45,7 @@ import {
   stepValue,
   strokeValue,
   tapBeat,
+  usedLanes,
 } from '../state/drums';
 import { type MeterChange, meterChange, rhythmFor } from '../state/meterChange';
 import { type MidiDrums, MidiError, midiDrums } from '../state/midiImport';
@@ -110,6 +112,8 @@ export interface DrumView {
   bar: number;
   /** Null when the song has a single section. */
   nextName: string | null;
+  /** Drums written anywhere in the song, so the figure keeps one size. */
+  songLanes: readonly Lane[];
   /** No step written yet. */
   empty: boolean;
   stepsPerBar: number;
@@ -191,6 +195,25 @@ export function mountDrumEditor({
   const barsButton = byId<HTMLButtonElement>('drumBarsBtn');
   const repeatText = byId('drumRepeat');
   const barSwitch = byId('drumBarSwitch');
+  /** One button per bar of the shown section. */
+  const renderBarSwitch = (bars: number): void => {
+    barSwitch.hidden = bars === 1;
+    if (barSwitch.childElementCount !== bars) {
+      barSwitch.replaceChildren(
+        ...Array.from({ length: bars }, (_, i) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'chip';
+          button.dataset.bar = String(i);
+          button.textContent = String(i + 1);
+          return button;
+        }),
+      );
+    }
+    for (const button of barSwitch.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.bar) === shownBar));
+    }
+  };
   const loopButton = byId<HTMLButtonElement>('drumLoopBtn');
   const repeatSongButton = byId<HTMLButtonElement>('drumSongRepeatBtn');
   const clickButton = byId<HTMLButtonElement>('drumClickBtn');
@@ -592,7 +615,8 @@ export function mountDrumEditor({
     try {
       if (file.size > MAX_MIDI_BYTES) throw new MidiError('invalid');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      part = midiDrums(bytes, (n) => format('drums.section', { n }));
+      const barsEach = Number(byId<HTMLSelectElement>('drumMidiBars').value) || 1;
+      part = midiDrums(bytes, (n) => format('drums.section', { n }), barsEach);
     } catch (error) {
       const empty = error instanceof MidiError && error.reason === 'noDrums';
       toast(t(empty ? 'drums.midiNoDrums' : 'drums.midiInvalid'));
@@ -726,10 +750,7 @@ export function mountDrumEditor({
     undoButton.hidden = undo?.index !== selected;
     barsButton.textContent = format('drums.bars', { n: current.bars });
     repeatText.textContent = `×${current.repeat}`;
-    barSwitch.hidden = current.bars === 1;
-    for (const button of barSwitch.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(Number(button.dataset.bar) === shownBar));
-    }
+    renderBarSwitch(current.bars);
     const playing = kitOf(drums);
     for (const button of kitButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.kit === playing));
@@ -1290,7 +1311,7 @@ export function mountDrumEditor({
     change();
   });
   barsButton.addEventListener('click', () => {
-    section().bars = section().bars === 1 ? 2 : 1;
+    section().bars = nextBars(section().bars);
     change();
   });
   for (const [id, delta] of [
@@ -1310,13 +1331,13 @@ export function mountDrumEditor({
       store.set({ bpm: clampBpm(store.get().bpm + delta) });
     });
   }
-  for (const button of barSwitch.querySelectorAll('button')) {
-    button.addEventListener('click', () => {
-      shownBar = Number(button.dataset.bar);
-      follow = false;
-      render();
-    });
-  }
+  barSwitch.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest('button');
+    if (!button) return;
+    shownBar = Number(button.dataset.bar);
+    follow = false;
+    render();
+  });
   loopButton.addEventListener('click', () => {
     if (loop) leaveLoop();
     loop = !loop;
@@ -1402,6 +1423,7 @@ export function mountDrumEditor({
         bar: at?.bar ?? 0,
         nextName: drums.sections.length > 1 ? next.name : null,
         empty: !hasHits(drums),
+        songLanes: usedLanes(drums),
         stepsPerBar: stepsPerBar(beatsPerBar, beatUnit),
         playing: at !== null,
       };

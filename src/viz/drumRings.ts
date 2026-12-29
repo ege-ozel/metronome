@@ -16,6 +16,8 @@ export type RingStyle = (typeof RING_STYLES)[number];
 
 export interface RingFrame {
   section: DrumSection;
+  /** Drums written anywhere in the song: the outer circle goes through the widest of them. */
+  songLanes?: readonly Lane[];
   /** Which of the section's bars is shown. */
   bar: number;
   /** Centre text: the title and the lines under it; all empty leaves the centre free. */
@@ -388,12 +390,10 @@ export function drawDrumRings(
   // One circle through the outermost figure, and a line where each beat starts; the first is at
   // the top.
   const sounding = lanes.filter((l) => l.hits.length > 0);
+  const widest = frame.songLanes ?? sounding.map((l) => l.lane);
   const sliced = frame.style === 'slices';
   const ringed = isRinged(frame.style);
-  const rim =
-    sounding.length > 0 && !sliced && !ringed
-      ? Math.max(...sounding.map((l) => radius(l.lane)))
-      : outer;
+  const rim = widest.length > 0 && !sliced && !ringed ? Math.max(...widest.map(radius)) : outer;
   tintGroups(ctx, frame, placed, rim);
   if (ringed) {
     // The borders of every ring; the ring of a drum hitting right now lights up in its colour.
