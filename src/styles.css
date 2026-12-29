@@ -3847,7 +3847,7 @@ html.depth-25d .knob {
   right: 0;
 }
 /* A switch that is on is filled, so it reads at a glance. */
-.drum-corner[aria-pressed="true"],
+.stage .drum-corner[aria-pressed="true"],
 .drum-sheet .chip[aria-pressed="true"] {
   background: var(--accent-color);
   border-color: var(--accent-color);
