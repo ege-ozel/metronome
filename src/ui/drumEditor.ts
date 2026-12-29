@@ -7,7 +7,7 @@ import { DetectError, detectDrums } from '../sounds/drumDetect';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
-import { loadDrumClick, saveDrumClick } from '../state/drumChoices';
+import { loadDrumClick, loadDrumLock, saveDrumClick, saveDrumLock } from '../state/drumChoices';
 import { DRUM_EXAMPLES, type RhythmGroup } from '../state/drumExamples';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
@@ -232,7 +232,12 @@ export function mountDrumEditor({
   let undo: { index: number; before: DrumSection } | null = null;
   const meterSelect = byId<HTMLSelectElement>('drumMeter');
   const undoButton = byId<HTMLButtonElement>('drumUndoBtn');
-  const brushButtons = [...byId('drumBrush').querySelectorAll<HTMLButtonElement>('button')];
+  const brushButtons = [
+    ...byId('drumBrush').querySelectorAll<HTMLButtonElement>('button[data-brush]'),
+  ];
+  const lockButton = byId<HTMLButtonElement>('drumLockBtn');
+  /** The squares can be neither written nor erased, and a swipe over them scrolls. */
+  let locked = loadDrumLock(storage, window.matchMedia('(pointer: coarse)').matches);
   /** What a stroke writes: 1 normal, 2 accent, 3 ghost, 0 erases. */
   let brush = 1;
   let stroke: {
@@ -476,6 +481,7 @@ export function mountDrumEditor({
     el.classList.toggle('is-beat', beatStart);
     el.dataset.lane = lane;
     el.dataset.step = String(step);
+    if (locked) el.setAttribute('aria-disabled', 'true');
     const beat = Math.floor(step / Math.max(1, 16 / meter().beatUnit));
     el.classList.toggle('is-out', range !== null && (beat < range.from || beat > range.to));
     paint(el, lane, step);
@@ -568,9 +574,25 @@ export function mountDrumEditor({
     byId<HTMLButtonElement>('drumCopyBtn').disabled = drums.sections.length >= MAX_SECTIONS;
     byId<HTMLButtonElement>('drumDeleteBtn').disabled = drums.sections.length === 1;
     renderPlayButton();
+    renderLock();
     renderBeats();
     renderGrid();
     renderLibrary();
+  }
+
+  function renderLock(): void {
+    grid.classList.toggle('is-locked', locked);
+    lockButton.setAttribute('aria-pressed', String(locked));
+    lockButton.title = t(locked ? 'drums.unlock' : 'drums.lock');
+    // The keys stay on the elements, for a change of language.
+    for (const [id, key] of [
+      ['drumLockText', locked ? 'drums.locked' : 'drums.unlocked'],
+      ['drumHint', locked ? 'drums.hintLocked' : 'drums.hint'],
+    ] as const) {
+      byId(id).dataset.i18n = key;
+      byId(id).textContent = t(key);
+    }
+    for (const button of [...brushButtons, clearButton]) button.disabled = locked;
   }
 
   const meterText = ({ beatsPerBar, beatUnit, groups }: SectionMeter): string =>
@@ -847,7 +869,7 @@ export function mountDrumEditor({
   };
   grid.addEventListener('pointerdown', (event) => {
     const el = cellAt(event.target);
-    if (!el || event.button !== 0) return;
+    if (locked || !el || event.button !== 0) return;
     follow = false;
     stroke = {
       first: el,
@@ -887,13 +909,24 @@ export function mountDrumEditor({
   });
   window.addEventListener('pointerup', () => endStroke(true));
   window.addEventListener('pointercancel', () => endStroke(false));
-  // A keyboard press arrives as a click with no pointer behind it.
   grid.addEventListener('click', (event) => {
     const el = cellAt(event.target);
-    if (!el || event.detail !== 0) return;
+    if (!el) return;
+    // A swipe that scrolled does not end in a click, so this is somebody trying to write.
+    if (locked) return toast(t('drums.lockedToast'));
+    // A keyboard press arrives as a click with no pointer behind it.
+    if (event.detail !== 0) return;
     paintCell(el, el.dataset.lane as Lane, strokeFrom(el));
     save(drums);
     changed();
+  });
+  lockButton.addEventListener('click', () => {
+    // Another finger may still be painting, or Reset waiting for its second tap.
+    endStroke(false);
+    armClear(false);
+    locked = !locked;
+    saveDrumLock(storage, locked);
+    render();
   });
   for (const button of brushButtons) {
     button.addEventListener('click', () => {

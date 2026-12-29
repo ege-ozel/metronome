@@ -3701,6 +3701,26 @@ html.depth-25d .knob {
   background: transparent;
 }
 
+/* Locked: nothing to paint, so a swipe scrolls every way. */
+.drum-grid.is-locked .drum-cell {
+  touch-action: auto;
+  cursor: not-allowed;
+}
+
+.drum-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.drum-lock svg {
+  width: 16px;
+  height: 16px;
+}
+.drum-lock[aria-pressed="true"] .is-open,
+.drum-lock[aria-pressed="false"] .is-shut {
+  display: none;
+}
+
 .drum-cell.is-beat {
   border-left: 2px solid var(--accent-color);
 }

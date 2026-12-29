@@ -1,5 +1,6 @@
 /** Switches of the drum screen that belong to the device, not to a song. */
 const CLICK_KEY = 'metronome.drumClick';
+const LOCK_KEY = 'metronome.drumLock';
 
 function load(
   storage: Pick<Storage, 'getItem'> | undefined,
@@ -28,3 +29,11 @@ export const loadDrumClick = (storage: Pick<Storage, 'getItem'> | undefined): bo
   load(storage, CLICK_KEY, true);
 export const saveDrumClick = (storage: Pick<Storage, 'setItem'> | undefined, on: boolean): void =>
   save(storage, CLICK_KEY, on);
+
+/** The lock on the grid. Until chosen, on where a finger that only means to scroll would write. */
+export const loadDrumLock = (
+  storage: Pick<Storage, 'getItem'> | undefined,
+  touch: boolean,
+): boolean => load(storage, LOCK_KEY, touch);
+export const saveDrumLock = (storage: Pick<Storage, 'setItem'> | undefined, on: boolean): void =>
+  save(storage, LOCK_KEY, on);

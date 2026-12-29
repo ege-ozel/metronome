@@ -616,9 +616,13 @@
         <button type="button" class="chip" data-brush="2" aria-pressed="false" data-i18n="drums.value.2">accent</button>
         <button type="button" class="chip" data-brush="3" aria-pressed="false" data-i18n="drums.value.3">ghost</button>
         <button type="button" class="chip" data-brush="0" aria-pressed="false" data-i18n="drums.erase">Erase</button>
+        <button type="button" id="drumLockBtn" class="chip drum-lock" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><rect x="5" y="11" width="14" height="10" rx="2" /><path class="is-shut" d="M8 11V7a4 4 0 0 1 8 0v4" /><path class="is-open" d="M8 11V7a4 4 0 0 1 7.5-2" /></svg>
+          <span id="drumLockText" data-i18n="drums.unlocked">Unlocked</span>
+        </button>
       </div>
       <div class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>
-      <p class="sub-label drum-hint" data-i18n="drums.hint">Pick a brush, then tap or drag across squares.</p>
+      <p id="drumHint" class="sub-label drum-hint" data-i18n="drums.hint">Pick a brush, then tap or drag across squares.</p>
       <div class="drum-row">
         <button type="button" id="drumLoopBtn" class="chip" aria-pressed="false" data-i18n="drums.loop">Loop this section</button>
         <button type="button" id="drumSongRepeatBtn" class="chip" aria-pressed="false" data-i18n="drums.repeatSong">Repeat song</button>

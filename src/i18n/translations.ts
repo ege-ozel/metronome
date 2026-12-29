@@ -111,6 +111,13 @@ export const translations: Record<Language, Record<string, string>> = {
     'drums.more': 'More repeats',
     'drums.hint':
       'Pick a brush, then tap or drag across squares; the same brush again erases. Hold a section and drag to reorder. Tap a drum name to change its name or sound.',
+    'drums.hintLocked':
+      'The squares are locked, so a swipe only scrolls. Tap “Locked” to write. Hold a section and drag to reorder. Tap a drum name to change its name or sound.',
+    'drums.locked': 'Locked',
+    'drums.unlocked': 'Unlocked',
+    'drums.lock': 'Lock the squares',
+    'drums.unlock': 'Unlock the squares',
+    'drums.lockedToast': 'The squares are locked. Tap “Locked” beside the brushes to write.',
     'drums.changeSound': 'Change sound',
     'drums.laneName': 'Drum name',
     'drums.clear': 'Reset',
@@ -462,6 +469,14 @@ export const translations: Record<Language, Record<string, string>> = {
     'drums.more': 'Tekrarı artır',
     'drums.hint':
       'Fırça seç, kutulara dokun ya da sürükleyerek boya; aynı fırçayla tekrar dokunmak siler. Section’ı basılı tutup sürükleyerek sırala. Adını veya sesini değiştirmek için davulun adına dokun.',
+    'drums.hintLocked':
+      'Kutular kilitli, kaydırmak ses yazmaz. Yazmak için “Kilitli” düğmesine dokun. Section’ı basılı tutup sürükleyerek sırala. Adını veya sesini değiştirmek için davulun adına dokun.',
+    'drums.locked': 'Kilitli',
+    'drums.unlocked': 'Kilit açık',
+    'drums.lock': 'Kutuları kilitle',
+    'drums.unlock': 'Kilidi aç',
+    'drums.lockedToast':
+      'Kutular kilitli. Yazmak için fırçaların yanındaki “Kilitli” düğmesine dokun.',
     'drums.changeSound': 'Sesi değiştir',
     'drums.laneName': 'Davul adı',
     'drums.clear': 'Sıfırla',

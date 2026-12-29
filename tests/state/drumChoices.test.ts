@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { loadDrumClick, saveDrumClick } from '../../src/state/drumChoices';
+import {
+  loadDrumClick,
+  loadDrumLock,
+  saveDrumClick,
+  saveDrumLock,
+} from '../../src/state/drumChoices';
 
 const memory = (): Pick<Storage, 'getItem' | 'setItem'> => {
   const values = new Map<string, string>();
@@ -31,16 +36,41 @@ describe('metronome click over the drums', () => {
   });
 });
 
+describe('lock on the drum grid', () => {
+  it('starts locked on a touch screen and open with a mouse', () => {
+    expect(loadDrumLock(memory(), true)).toBe(true);
+    expect(loadDrumLock(memory(), false)).toBe(false);
+  });
+
+  it('keeps an explicit choice whatever the device', () => {
+    const storage = memory();
+    saveDrumLock(storage, false);
+    expect(loadDrumLock(storage, true)).toBe(false);
+    saveDrumLock(storage, true);
+    expect(loadDrumLock(storage, false)).toBe(true);
+  });
+
+  it('is remembered apart from the click', () => {
+    const storage = memory();
+    saveDrumLock(storage, false);
+    expect(loadDrumClick(storage)).toBe(true);
+  });
+});
+
 describe('without usable storage', () => {
   it('falls back to the defaults and never throws', () => {
     for (const storage of [undefined, blocked]) {
       expect(() => saveDrumClick(storage, false)).not.toThrow();
+      expect(() => saveDrumLock(storage, true)).not.toThrow();
       expect(loadDrumClick(storage)).toBe(true);
+      expect(loadDrumLock(storage, true)).toBe(true);
+      expect(loadDrumLock(storage, false)).toBe(false);
     }
   });
 
   it('takes an unknown value for no choice', () => {
     const odd = { getItem: () => 'maybe' };
     expect(loadDrumClick(odd)).toBe(true);
+    expect(loadDrumLock(odd, false)).toBe(false);
   });
 });
