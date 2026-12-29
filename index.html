@@ -335,6 +335,7 @@
       </section>
 
       <div class="side">
+        <p id="drumStageTrack" class="drum-track-line" hidden></p>
         <div class="quickbar">
           <div class="song-wrap">
             <button type="button" id="songPrevBtn" class="bar-counter song-step" data-i18n-aria-label="songs.prev" aria-label="Previous song" hidden>‹</button>
@@ -631,6 +632,15 @@
         <button type="button" id="drumLoopBtn" class="chip" aria-pressed="false" data-i18n="drums.loop">Loop this section</button>
         <button type="button" id="drumSongRepeatBtn" class="chip" aria-pressed="false" data-i18n="drums.repeatSong">Repeat song</button>
         <button type="button" id="drumClickBtn" class="chip" aria-pressed="false" data-i18n="drums.click">Metronome click</button>
+        <button type="button" id="drumTrackBtn" class="chip" data-i18n="drums.trackAdd">Add track</button>
+        <input type="file" id="drumTrackInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden />
+      </div>
+      <div id="drumTrackRow" class="drum-row" hidden>
+        <p id="drumTrackText" class="drum-track-line"></p>
+        <input type="text" id="drumTrackNote" class="preset-save-input" autocomplete="off" data-i18n-aria-label="drums.trackNote" aria-label="Note about the track" />
+        <button type="button" id="drumTrackMuteBtn" class="chip" aria-pressed="false" data-i18n="drums.trackMute">Mute track</button>
+        <button type="button" id="drumPatternMuteBtn" class="chip" aria-pressed="false" data-i18n="drums.patternMute">Mute pattern</button>
+        <button type="button" id="drumTrackRemoveBtn" class="chip" data-i18n="drums.trackRemove">Remove track</button>
       </div>
       <div class="drum-transport">
         <span class="drum-stepper">

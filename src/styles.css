@@ -3997,3 +3997,20 @@ html.depth-25d .knob {
 .drum-sheet .song-pick:disabled {
   opacity: 0.4;
 }
+
+/* The track played along with a drum song: what it is and where its pattern came from. */
+.drum-sheet p.drum-track-line {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 0;
+}
+.side p.drum-track-line {
+  display: none;
+}
+.app:has(#stage[data-viz="drums"]) .side p.drum-track-line:not([hidden]) {
+  display: block;
+  margin: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

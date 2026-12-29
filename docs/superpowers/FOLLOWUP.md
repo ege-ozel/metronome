@@ -3,6 +3,13 @@
 If you are a fresh session: read `CLAUDE.md` first, then this file, then act on "Next step"
 immediately.
 
+## A track on a drum song (2026-12-29)
+
+Merged into `master`: a drum song can carry our own recording, played in step with the pattern,
+with a line saying where the pattern came from. Checked in the browser with generated loops; the
+owner has not yet tried it with the real stem and mix. Removing a song leaves its track bytes in
+IndexedDB.
+
 ## Training modes (2026-12-24)
 
 Speed trainer and silent bars are on branch `feature/training-modes`, checked in the browser,

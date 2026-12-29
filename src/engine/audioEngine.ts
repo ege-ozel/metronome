@@ -101,6 +101,9 @@ export class AudioEngine {
   /** The ringing open hat, which the next hat stops. */
   private openHat: AudioBufferSourceNode | undefined;
   private readonly getDrumHits: AudioEngineOptions['getDrumHits'];
+  /** A drum song's track: the source playing now and the gain that mutes it. */
+  private track: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private trackMuted = false;
   private readonly active = new Set<AudioBufferSourceNode>();
   private readonly silentUnlock: HTMLAudioElement;
   /** The last volume `setVolume` was given, so `recoverContext()`'s fresh master gain starts at
@@ -302,6 +305,36 @@ export class AudioEngine {
     }
     this.active.clear();
     this.openHat = undefined;
+    this.track = undefined;
+  }
+
+  /** Starts the track at `time` on the audio clock, ending the one still playing there. */
+  playTrack(buffer: AudioBuffer, time: number): void {
+    this.stopTrack(time);
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = this.ctx.createGain();
+    gain.gain.value = this.trackMuted ? 0 : 1;
+    source.connect(gain);
+    gain.connect(this.master);
+    source.onended = () => {
+      this.active.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    this.active.add(source);
+    this.track = { source, gain };
+    source.start(time);
+  }
+
+  stopTrack(time = this.ctx.currentTime): void {
+    this.track?.source.stop(time);
+    this.track = undefined;
+  }
+
+  setTrackMuted(muted: boolean): void {
+    this.trackMuted = muted;
+    this.track?.gain.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.01);
   }
 
   setVolume(volume: number): void {

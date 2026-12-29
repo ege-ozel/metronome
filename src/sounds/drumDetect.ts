@@ -1,4 +1,5 @@
 import { type GridHit, type MidiDrums, sectionsFromHits } from '../state/midiImport';
+import { patternFingerprint } from '../state/track';
 import { HIDDEN_BIAS, HIDDEN_WEIGHTS, OUTPUT_BIAS, OUTPUT_WEIGHTS } from './drumModel';
 
 /** Longer than this is not a loop. */
@@ -227,7 +228,7 @@ export function detectDrums(
     bpm,
     beatsPerBar: 4,
     beatUnit: 4,
-    drums: { sections },
+    drums: { sections, detected: patternFingerprint({ sections }) },
     skippedNotes: 0,
     droppedBars,
   };
