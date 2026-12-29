@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, sanitizeSettings } from '../../src/state/settings';
-import { isSilentBar, rampBpm, TrainerSession, trainerSummary } from '../../src/state/trainer';
+import { createStore } from '../../src/state/store';
+import {
+  ChosenTempo,
+  isSilentBar,
+  rampBpm,
+  TrainerSession,
+  trainerSummary,
+} from '../../src/state/trainer';
 
 const t = { ...DEFAULT_SETTINGS.trainer, speedOn: true, targetBpm: 90, stepBpm: 4, everyBars: 2 };
 const s = { ...DEFAULT_SETTINGS.trainer, silentOn: true, playBars: 3, muteBars: 1 };
@@ -57,5 +64,49 @@ describe('switching the trainer on mid-run', () => {
     run.start(80);
     run.anchor(40);
     expect([run.bpmAt(t, 40), run.bpmAt(t, 42), run.baseBpm]).toEqual([80, 84, 80]);
+  });
+});
+
+describe('the chosen tempo', () => {
+  const start = (trainer: Partial<typeof t> = {}) => {
+    const store = createStore({
+      ...DEFAULT_SETTINGS,
+      bpm: 80,
+      trainer: { ...DEFAULT_SETTINGS.trainer, ...trainer },
+    });
+    const saved: number[] = [];
+    const tempo = new ChosenTempo(store, (settings) => saved.push(settings.bpm));
+    tempo.start();
+    return { store, saved, tempo };
+  };
+
+  it('is saved with the change that chose it, also while playing', () => {
+    const { store, saved, tempo } = start();
+    store.set({ bpm: 81 });
+    store.set({ bpm: 200 });
+    expect(saved).toEqual([81, 200]);
+    tempo.stop();
+    expect(store.get().bpm).toBe(200);
+    store.set({ bpm: 90 });
+    expect(saved.at(-1)).toBe(90);
+  });
+
+  it('is saved in place of the tempo the speed trainer has reached, and comes back on stop', () => {
+    const { store, saved, tempo } = start(t);
+    tempo.heard(2);
+    expect([store.get().bpm, saved.at(-1), tempo.bpm]).toEqual([84, 80, 80]);
+    // The user turns the dial in bar 2: the ramp goes on from there.
+    store.set({ bpm: 70 });
+    tempo.heard(4);
+    expect([store.get().bpm, saved.at(-1)]).toEqual([74, 70]);
+    tempo.stop();
+    expect([store.get().bpm, saved.at(-1)]).toEqual([70, 70]);
+  });
+
+  it('counts the steps from the bar in which the trainer is switched on', () => {
+    const { store, tempo } = start();
+    tempo.heard(40);
+    store.set({ trainer: { ...store.get().trainer, ...t } });
+    expect([tempo.bpmAt(40), tempo.bpmAt(42)]).toEqual([80, 84]);
   });
 });

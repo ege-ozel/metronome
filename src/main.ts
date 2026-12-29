@@ -21,7 +21,7 @@ import {
   toggleSub,
 } from './state/settings';
 import { createStore } from './state/store';
-import { isSilentBar, TrainerSession } from './state/trainer';
+import { ChosenTempo, isSilentBar } from './state/trainer';
 import { mountBarCounterDialog } from './ui/barCounterDialog';
 import { mountClickFx } from './ui/clickFx';
 import { mountControls } from './ui/controls';
@@ -65,20 +65,9 @@ function safeLocalStorage(): Storage | undefined {
 const storage = safeLocalStorage();
 const store = createStore<Settings>(loadSettings(storage));
 
-// Training modes. While the standard beat plays, the dial follows the ramped tempo; what gets
-// saved, and restored on stop, is the tempo the user chose.
-const trainer = new TrainerSession();
-let trainerRunning = false;
-let heardBar = 0;
-let followingRamp = false;
-const startBpm = (): number => (trainerRunning ? trainer.baseBpm : store.get().bpm);
-store.subscribe((s) => saveSettings(storage, { ...s, bpm: startBpm() }));
-const followRamp = (bpm: number): void => {
-  if (bpm === store.get().bpm) return;
-  followingRamp = true;
-  store.set({ bpm });
-  followingRamp = false;
-};
+// While the standard beat plays, the dial follows the speed trainer; this keeps, and saves, the
+// tempo the user chose.
+const chosenTempo = new ChosenTempo(store, (s) => saveSettings(storage, s));
 
 const barCounter = byId('barCounter');
 const barCounterDeleteBtn = byId<HTMLButtonElement>('barCounterDeleteBtn');
@@ -206,22 +195,18 @@ const engine = new AudioEngine({
     if (!speedOn && !silentOn) return cachedPattern;
     return {
       ...cachedPattern,
-      bpm: speedOn ? trainer.bpmAt(s.trainer, barIndex) : s.bpm,
+      bpm: speedOn ? chosenTempo.bpmAt(barIndex) : s.bpm,
       silent: isSilentBar(s.trainer, barIndex),
     };
   },
   getCountInBars: () => store.get().trainer.countInBars,
   onRunStart: () => {
     practiceSession.start(Date.now());
-    trainer.start(store.get().bpm);
-    heardBar = 0;
-    trainerRunning = true;
+    chosenTempo.start();
   },
   onRunStop: () => {
     logPractice(practiceSession.stop(Date.now()));
-    if (!trainerRunning) return;
-    trainerRunning = false;
-    followRamp(trainer.baseBpm);
+    chosenTempo.stop();
   },
   // Drums always run on the standard beat.
   getPolyPattern: () => {
@@ -233,12 +218,6 @@ engine.setVolume(store.get().volume);
 engine.setAccentGain(store.get().accentGain);
 engine.setMediumGain(store.get().mediumGain);
 engine.setNormalGain(store.get().normalGain);
-// A tempo change that did not come from the ramp is the user's: restart the ramp from there.
-store.subscribe((s, prev) => {
-  if (!trainerRunning || followingRamp) return;
-  if (s.bpm !== prev.bpm) trainer.rebase(s.bpm, heardBar);
-  else if (s.trainer.speedOn && !prev.trainer.speedOn) trainer.anchor(heardBar);
-});
 store.subscribe((s, prev) => {
   if (s.volume !== prev.volume) engine.setVolume(s.volume);
   if (s.accentGain !== prev.accentGain) engine.setAccentGain(s.accentGain);
@@ -323,9 +302,7 @@ const viz = new VizController(
   () => store.get(),
   (index) => store.set({ levels: cycleBeatLevel(store.get().levels, index) }),
   (level, barIndex, silent) => {
-    heardBar = Math.max(0, barIndex);
-    const { trainer: training } = store.get();
-    if (trainerRunning && training.speedOn) followRamp(trainer.bpmAt(training, barIndex));
+    chosenTempo.heard(barIndex);
     if (level === 'accent' && !silent) knob.flash();
     dialHub.classList.remove('pulse');
     if (!silent) {
@@ -650,7 +627,7 @@ mountControls({ store, toggle: transport.toggle });
 mountSignatureDialog({ store });
 mountPolyrhythmControls({ store });
 mountBarCounterDialog({ store, toast });
-mountTrainerDialog({ store, startBpm });
+mountTrainerDialog({ store, startBpm: () => chosenTempo.bpm });
 mountPracticeTimerDialog({
   store,
   // Only Start applies a new length: editing it in the dialog leaves a running timer alone.
