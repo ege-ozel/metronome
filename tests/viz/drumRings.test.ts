@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { drawDrumRings, laneAt, type RingFrame, type RingStyle } from '../../src/viz/drumRings';
+import {
+  drawDrumRings,
+  laneAt,
+  RING_STYLES,
+  type RingFrame,
+  type RingStyle,
+} from '../../src/viz/drumRings';
 
 const size = { width: 376, height: 376 }; // outer radius 180
 const names = { kick: '', snare: '', hat: '', openHat: '', tom: '', clap: '' };
@@ -17,6 +23,7 @@ function frame(style: RingStyle, position: number | null = null): RingFrame {
     details: [],
     stepsPerBar: 16,
     beatsPerBar: 4,
+    groups: [4],
     position,
     style,
     names,
@@ -147,3 +154,72 @@ describe.each(['triangle', 'edge', 'spoke', 'clock', 'slices'] as const)(
     });
   },
 );
+
+describe('the accent groups of the bar', () => {
+  /** The colour of every line and the corners of every filled sector from the centre. */
+  function drawn(style: RingStyle, groups: number[]) {
+    const empty = frame(style);
+    empty.section.lanes.kick = '';
+    const lines: { colour: string; to: number[] }[] = [];
+    const sectors: number[][] = [];
+    let path: { moves: number; to: number[]; arc: number[] | null } = {
+      moves: 0,
+      to: [],
+      arc: null,
+    };
+    const state: Record<string, unknown> = {};
+    const ctx = new Proxy(state, {
+      get: (target, key: string) => {
+        if (key in target) return target[key];
+        if (key === 'beginPath') return () => (path = { moves: 0, to: [], arc: null });
+        if (key === 'moveTo') return () => path.moves++;
+        if (key === 'lineTo') return (x: number, y: number) => (path.to = [x, y]);
+        if (key === 'arc')
+          return (_x: number, _y: number, _r: number, from: number, to: number) => {
+            path.arc = [from, to];
+          };
+        if (key === 'stroke')
+          return () => {
+            if (path.to.length) lines.push({ colour: String(state.strokeStyle), to: path.to });
+          };
+        if (key === 'fill')
+          return () => {
+            if (path.moves && path.arc) sectors.push(path.arc);
+          };
+        return () => ({ width: 0 });
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    drawDrumRings(ctx, size, { ...empty, beatsPerBar: 9, stepsPerBar: 18, groups });
+    // Which beat a line or an edge of a sector stands on.
+    const beat = (angle: number) => Math.round(((angle / Math.PI / 2 + 0.25) * 9) % 9);
+    const accent = 'rgba(88,166,255,0.6)';
+    return {
+      strong: lines
+        .filter((l) => l.colour === accent)
+        .map(({ to: [x = 0, y = 0] }) => (beat(Math.atan2(y - 188, x - 188)) + 9) % 9),
+      sectors: sectors.map((edges) => edges.map(beat)),
+    };
+  }
+  const round = RING_STYLES.filter((style) => style !== 'rows');
+
+  it.each(round)('tints every second one in the %s view', (style) => {
+    expect(drawn(style, [2, 2, 2, 3]).sectors).toEqual([
+      [2, 4],
+      [6, 0],
+    ]);
+    expect(drawn(style, [3, 3, 3]).sectors).toEqual([[3, 6]]);
+  });
+
+  it.each(round.filter((style) => style !== 'gapSlices'))(
+    'start on a stronger line in the %s view',
+    (style) => {
+      expect(drawn(style, [2, 2, 2, 3]).strong).toEqual([0, 2, 4, 6]);
+      expect(drawn(style, [3, 3, 3]).strong).toEqual([0, 3, 6]);
+    },
+  );
+
+  it('start on a stronger line between the rows, all but the first', () => {
+    expect(drawn('rows', [2, 2, 2, 3]).strong).toHaveLength(3);
+    expect(drawn('rows', [3, 3, 3]).strong).toHaveLength(2);
+  });
+});

@@ -1,4 +1,4 @@
-import type { DrumSection, Lane } from '../state/drums';
+import { type DrumSection, groupStarts, type Lane } from '../state/drums';
 import { edgeAt, edgeGlow, figureAt, hitSteps, type Point, slotAt } from './drumGeometry';
 
 export const RING_STYLES = [
@@ -23,6 +23,8 @@ export interface RingFrame {
   details: readonly string[];
   stepsPerBar: number;
   beatsPerBar: number;
+  /** Accent groups of the bar, in beats. */
+  groups: readonly number[];
   /** Position within the bar in steps, fraction included; null when nothing is playing. */
   position: number | null;
   style: RingStyle;
@@ -74,6 +76,40 @@ function trace(ctx: CanvasRenderingContext2D, points: readonly Point[], close: b
   ctx.beginPath();
   for (const [i, [x, y]] of points.entries()) ctx[i ? 'lineTo' : 'moveTo'](x, y);
   if (close) ctx.closePath();
+}
+
+/** The line where `beat` starts: clear at the start of a group, faint inside one. */
+function beatLine(
+  ctx: CanvasRenderingContext2D,
+  { accent }: RingFrame,
+  starts: readonly number[],
+  beat: number,
+  line: readonly Point[],
+): void {
+  const strong = starts.includes(beat);
+  ctx.lineWidth = strong ? 1.8 : 1;
+  ctx.strokeStyle = rgba(accent, strong ? 0.6 : 0.16);
+  trace(ctx, line, false);
+  ctx.stroke();
+}
+
+/** Every second group of the bar as a faint sector, as its squares are tinted in the editor. */
+function tintGroups(
+  ctx: CanvasRenderingContext2D,
+  { groups, beatsPerBar, accent }: RingFrame,
+  { cx, cy }: { cx: number; cy: number },
+  radius: number,
+): void {
+  const angle = (beat: number): number => (beat / beatsPerBar) * Math.PI * 2 - Math.PI / 2;
+  ctx.fillStyle = rgba(accent, 0.09);
+  for (const [i, start] of groupStarts(groups).entries()) {
+    if (i % 2 === 0) continue;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius, angle(start), angle(start + (groups[i] as number)));
+    ctx.closePath();
+    ctx.fill();
+  }
 }
 
 /** Where everything sits on a stage of this size, and each drum's dots in the shown bar. */
@@ -204,19 +240,13 @@ function drawRows(
   ctx.globalAlpha = 1;
 
   // Where each beat starts, and the line being played.
-  ctx.lineWidth = 1;
+  const starts = groupStarts(frame.groups);
   for (let beat = 1; beat < frame.beatsPerBar; beat++) {
     const x = left + (beat / frame.beatsPerBar) * (right - left);
-    ctx.strokeStyle = rgba(frame.accent, 0.4);
-    trace(
-      ctx,
-      [
-        [x, top],
-        [x, bottom],
-      ],
-      false,
-    );
-    ctx.stroke();
+    beatLine(ctx, frame, starts, beat, [
+      [x, top],
+      [x, bottom],
+    ]);
   }
   if (position !== null) {
     const x = left + (position / steps) * (right - left);
@@ -292,9 +322,10 @@ function drawGapSlices(
   };
 
   ctx.clearRect(0, 0, size.width, size.height);
+  tintGroups(ctx, frame, placed, outer);
   if (playing !== null && !frame.reducedMotion) {
     sector(start - 3 * unit, outer + 3 * unit, playing, 0.5);
-    ctx.fillStyle = rgba(frame.light ? frame.accent : '#ffffff', 0.09);
+    ctx.fillStyle = frame.light ? rgba(frame.accent, 0.18) : rgba('#ffffff', 0.09);
     ctx.fill();
   }
   for (const { lane, hits } of lanes) {
@@ -355,7 +386,7 @@ export function drawDrumRings(
   const playing = position === null ? null : Math.floor(position);
 
   // One circle through the outermost figure, and a line where each beat starts; the first is at
-  // the top and brighter.
+  // the top.
   const sounding = lanes.filter((l) => l.hits.length > 0);
   const sliced = frame.style === 'slices';
   const ringed = isRinged(frame.style);
@@ -363,6 +394,7 @@ export function drawDrumRings(
     sounding.length > 0 && !sliced && !ringed
       ? Math.max(...sounding.map((l) => radius(l.lane)))
       : outer;
+  tintGroups(ctx, frame, placed, rim);
   if (ringed) {
     // The borders of every ring; the ring of a drum hitting right now lights up in its colour.
     for (let k = 0; k <= RINGS; k++) {
@@ -389,21 +421,16 @@ export function drawDrumRings(
     ctx.arc(cx, cy, rim, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.lineWidth = 1;
   }
+  const starts = groupStarts(frame.groups);
   for (let beat = 0; beat < frame.beatsPerBar; beat++) {
     const angle = (beat / frame.beatsPerBar) * Math.PI * 2 - Math.PI / 2;
-    ctx.strokeStyle = rgba(frame.accent, beat === 0 ? 0.45 : 0.18);
-    trace(
-      ctx,
-      [
-        [cx, cy],
-        [cx + rim * Math.cos(angle), cy + rim * Math.sin(angle)],
-      ],
-      false,
-    );
-    ctx.stroke();
+    beatLine(ctx, frame, starts, beat, [
+      [cx, cy],
+      [cx + rim * Math.cos(angle), cy + rim * Math.sin(angle)],
+    ]);
   }
+  ctx.lineWidth = 1;
 
   // Sliced circle: a band per drum, a slice per step; a hit fills its slice.
   if (sliced) {

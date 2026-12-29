@@ -19,6 +19,7 @@ import {
   type DrumSection,
   type Drums,
   emptySection,
+  groupsOf,
   hasHits,
   type KitId,
   kitOf,
@@ -111,6 +112,8 @@ export interface DrumView {
   stepsPerBar: number;
   beatsPerBar: number;
   beatUnit: number;
+  /** Accent groups of the bar, in beats. */
+  groups: readonly number[];
   /** False when `barIndex` is outside the song. */
   playing: boolean;
 }
@@ -1208,6 +1211,7 @@ export function mountDrumEditor({
       return {
         beatsPerBar,
         beatUnit,
+        groups: groupsOf(meter(current)),
         section: current,
         pass: at?.pass ?? 0,
         bar: at?.bar ?? 0,
