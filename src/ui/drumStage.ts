@@ -39,6 +39,7 @@ export function mountDrumStage({
   const clickButton = byId<HTMLButtonElement>('drumStageClickBtn');
   const writeButton = byId<HTMLButtonElement>('drumStageWriteBtn');
   const legend = byId('drumLegend');
+  const trackLine = byId('drumStageTrack');
   let legendShown = '';
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D is not supported in this browser.');
@@ -91,6 +92,9 @@ export function mountDrumStage({
     }
     if (shown.nextName !== null) details.push(format('drums.nextUp', { name: shown.nextName }));
     writeButton.hidden = !shown.empty;
+    const track = editor.trackText();
+    trackLine.hidden = !track;
+    if (trackLine.textContent !== (track ?? '')) trackLine.textContent = track;
     const light = s.theme === 'light';
     renderLegend(
       style === 'rows'

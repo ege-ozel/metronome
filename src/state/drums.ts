@@ -1,4 +1,5 @@
 import { groupSizes } from './settings';
+import { sanitizeTrack, type Track } from './track';
 
 /** Drum lanes, in the order they are stored. */
 export const LANES = ['kick', 'snare', 'hat', 'openHat', 'tom', 'clap'] as const;
@@ -107,6 +108,10 @@ export interface Drums {
   sounds?: Partial<Record<Lane, string>>;
   /** Names the player gave drums in this song; a lane left out keeps its usual name. */
   names?: Partial<Record<Lane, string>>;
+  /** Our own recording played along; see `track.ts`. */
+  track?: Track;
+  /** Set when the pattern was detected from audio: its fingerprint then. */
+  detected?: string;
 }
 
 export const DEFAULT_DRUM_SOUNDS: Record<Lane, string> = {
@@ -296,6 +301,10 @@ export function sanitizeDrums(raw: unknown): Drums | undefined {
     });
   if (!sections.length) return undefined;
   const drums: Drums = { sections };
+  const { track, detected } = raw as { track?: unknown; detected?: unknown };
+  const own = sanitizeTrack(track);
+  if (own) drums.track = own;
+  if (typeof detected === 'string' && detected.length <= 16) drums.detected = detected;
   const sounds = ((raw as { sounds?: unknown }).sounds ?? {}) as Record<string, unknown>;
   for (const lane of LANES) {
     const id = sounds[lane];

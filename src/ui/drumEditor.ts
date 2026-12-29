@@ -3,10 +3,11 @@ import { type DrumHit, drumHits } from '../engine/drumPlayer';
 import type { BeatEvent } from '../engine/scheduler';
 import { clampBpm, swungPosition } from '../engine/timing';
 import { format, t } from '../i18n/i18n';
-import { DetectError, detectDrums } from '../sounds/drumDetect';
+import { DetectError, detectDrums, MAX_LOOP_SECONDS } from '../sounds/drumDetect';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
+import { TrackStore } from '../sounds/trackStore';
 import { loadDrumClick, loadDrumLock, saveDrumClick, saveDrumLock } from '../state/drumChoices';
 import { DRUM_EXAMPLES, type RhythmGroup } from '../state/drumExamples';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
@@ -48,6 +49,7 @@ import { type MeterChange, meterChange, rhythmFor } from '../state/meterChange';
 import { type MidiDrums, MidiError, midiDrums } from '../state/midiImport';
 import type { Settings } from '../state/settings';
 import type { Store } from '../state/store';
+import { MAX_TRACK_TEXT, patternOrigin, startsSong } from '../state/track';
 import { mountDeleteConfirm } from './deleteConfirm';
 import { byId, closeOnBackdropClick } from './dom';
 import { openChoicePicker, type PickerChoice } from './soundPicker';
@@ -140,6 +142,8 @@ export interface DrumEditor {
   toggleClick(): void;
   /** Called when the drums or a playback switch change. */
   onChange(listener: () => void): void;
+  /** What to say on screen about the song's track; null when it has none. */
+  trackText(): string | null;
   /** Null past the end of the song, or when the drums are not active. */
   positionAt(barIndex: number): ReturnType<typeof barPosition>;
   /** The signature of the section heard in that bar, when it has one of its own. */
@@ -281,6 +285,127 @@ export function mountDrumEditor({
   /** What each lane has, or is loading. */
   const kit: Partial<Record<Lane, string>> = {};
 
+  const tracks = new TrackStore();
+  /** The decoded track of the shown song, and which one it is. */
+  let trackAudio: { id: string; buffer: AudioBuffer } | null = null;
+  let patternMuted = false;
+  let trackMuted = false;
+
+  const loadTrack = (): void => {
+    const wanted = drums.track?.id;
+    if (trackAudio?.id === wanted) return;
+    trackAudio = null;
+    if (!wanted) return;
+    void tracks
+      .get(wanted)
+      .then(async (bytes) => {
+        if (!bytes) throw new Error('missing');
+        const buffer = await engine.ctx.decodeAudioData(bytes);
+        // Another song may have been opened while this one was decoding.
+        if (drums.track?.id === wanted) trackAudio = { id: wanted, buffer };
+      })
+      .catch(() => {
+        if (drums.track?.id === wanted) toast(t('drums.trackMissing'));
+      });
+  };
+
+  /** The track cannot be stretched, so it only plays at the tempo it was added at. */
+  const offTempo = (): boolean => !!drums.track && drums.track.bpm !== store.get().bpm;
+
+  const trackText = (): string | null => {
+    const { track } = drums;
+    if (!track) return null;
+    const origin = patternOrigin(drums);
+    return [
+      track.name,
+      track.note,
+      origin && t(origin === 'detected' ? 'drums.originDetected' : 'drums.originEdited'),
+      offTempo() && format('drums.trackTempo', { bpm: track.bpm }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+
+  const trackInput = byId<HTMLInputElement>('drumTrackInput');
+  const trackNote = byId<HTMLInputElement>('drumTrackNote');
+  const trackAdd = byId<HTMLButtonElement>('drumTrackBtn');
+  const trackRemove = byId<HTMLButtonElement>('drumTrackRemoveBtn');
+  const trackMute = byId<HTMLButtonElement>('drumTrackMuteBtn');
+  const patternMute = byId<HTMLButtonElement>('drumPatternMuteBtn');
+
+  function renderTrack(): void {
+    const { track } = drums;
+    trackAdd.hidden = !!track;
+    byId('drumTrackRow').hidden = !track;
+    byId('drumTrackText').textContent = trackText() ?? '';
+    if (document.activeElement !== trackNote) trackNote.value = track?.note ?? '';
+    trackNote.placeholder = t('drums.trackNoteHint');
+    trackMute.setAttribute('aria-pressed', String(trackMuted));
+    patternMute.setAttribute('aria-pressed', String(patternMuted));
+  }
+
+  const addTrack = async (file: File): Promise<void> => {
+    // The song the file was picked for, even if another is opened meanwhile.
+    const [own, keep] = [drums, save];
+    const id = `track:${crypto.randomUUID()}`;
+    try {
+      if (file.size > MAX_AUDIO_BYTES) throw new DetectError('tooLong');
+      const bytes = await file.arrayBuffer();
+      const buffer = await engine.ctx.decodeAudioData(bytes.slice(0));
+      if (buffer.duration > MAX_LOOP_SECONDS) throw new DetectError('tooLong');
+      await tracks.put(id, bytes).catch(() => {
+        throw new Error('store');
+      });
+      const name = file.name.replace(/\.[^.]+$/, '').slice(0, MAX_TRACK_TEXT);
+      own.track = { id, name, note: '', bpm: store.get().bpm };
+      keep(own);
+      if (own !== drums) return;
+      trackAudio = { id, buffer };
+      render();
+      changed();
+    } catch (error) {
+      if (error instanceof DetectError) toast(t('drums.audioTooLong'));
+      else if (error instanceof Error && error.message === 'store') toast(t('drums.trackNotSaved'));
+      else toast(t('drums.audioInvalid'));
+    }
+  };
+
+  trackAdd.addEventListener('click', () => trackInput.click());
+  trackInput.addEventListener('change', () => {
+    const file = trackInput.files?.[0];
+    trackInput.value = '';
+    if (file) void addTrack(file);
+  });
+  trackNote.maxLength = MAX_TRACK_TEXT;
+  trackNote.addEventListener('input', () => {
+    if (!drums.track) return;
+    drums.track.note = trackNote.value;
+    save(drums);
+    renderTrack();
+    changed();
+  });
+  mountDeleteConfirm(trackRemove, () => {
+    const id = drums.track?.id;
+    if (!id) return;
+    engine.stopTrack();
+    trackAudio = null;
+    delete drums.track;
+    // A copy of the song may still name the file; losing that is the smaller harm.
+    void tracks.remove(id).catch(() => {});
+    save(drums);
+    render();
+    changed();
+  });
+  trackMute.addEventListener('click', () => {
+    trackMuted = !trackMuted;
+    engine.setTrackMuted(trackMuted);
+    renderTrack();
+  });
+  patternMute.addEventListener('click', () => {
+    patternMuted = !patternMuted;
+    renderTrack();
+  });
+
   /** Loads the song's sounds. A sound this device does not have plays as the 808 one; the song
    *  keeps its choice. */
   const loadKit = (): void => {
@@ -416,6 +541,7 @@ export function mountDrumEditor({
     shift = 0;
     showLibrary(false);
     loadKit();
+    loadTrack();
     changed();
     render();
   };
@@ -619,6 +745,7 @@ export function mountDrumEditor({
     renderBeats();
     renderGrid();
     renderLibrary();
+    renderTrack();
   }
 
   function renderLock(): void {
@@ -925,6 +1052,7 @@ export function mountDrumEditor({
     undoButton.hidden = true;
     note = null;
     renderNote();
+    renderTrack();
   };
   const strokeFrom = (el: HTMLElement): number =>
     strokeValue(section().lanes[el.dataset.lane as Lane], Number(el.dataset.step), brush);
@@ -1228,6 +1356,10 @@ export function mountDrumEditor({
     else changed();
   });
   store.subscribe((s, prev) => {
+    if (s.bpm !== prev.bpm && drums.track) {
+      if (offTempo()) engine.stopTrack();
+      renderTrack();
+    }
     if (s.bpm !== prev.bpm) bpmText.textContent = `${s.bpm} BPM`;
     if (s.language !== prev.language) render();
   });
@@ -1249,6 +1381,7 @@ export function mountDrumEditor({
       if (!onStage) return;
       if (engine.running) void toggle();
       onStage = false;
+      engine.stopTrack();
       changed();
     },
     edit: showDialog,
@@ -1278,6 +1411,7 @@ export function mountDrumEditor({
     toggleRepeatSong,
     toggleClick,
     onChange: (listener) => listeners.push(listener),
+    trackText,
     positionAt,
     meterAt(barIndex) {
       const at = positionAt(barIndex);
@@ -1300,6 +1434,12 @@ export function mountDrumEditor({
       const heard = drums.sections[at.section] as DrumSection;
       const { beatsPerBar, beatUnit } = meter(heard);
       const { swing } = store.get();
+      // Editor loops and picked beats are not the song, so the track stays out of them.
+      if (looping()) engine.stopTrack(beat.time);
+      else if (startsSong(at) && trackAudio && trackAudio.id === drums.track?.id && !offTempo()) {
+        engine.playTrack(trackAudio.buffer, beat.time);
+      }
+      if (patternMuted && drums.track) return [];
       const sounding = { ...beat, beatInBar: at.beat };
       return drumHits(heard, at.bar, sounding, {
         beatsPerBar,
