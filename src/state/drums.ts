@@ -1,3 +1,5 @@
+import { groupSizes } from './settings';
+
 /** Drum lanes, in the order they are stored. */
 export const LANES = ['kick', 'snare', 'hat', 'openHat', 'tom', 'clap'] as const;
 export type Lane = (typeof LANES)[number];
@@ -22,16 +24,26 @@ export function meterOf(section: DrumSection, song: SectionMeter): SectionMeter 
   return section.meter ?? { beatsPerBar: song.beatsPerBar, beatUnit: song.beatUnit };
 }
 
+/** The accent groups to show, in beats: the meter's own, or the usual ones of its signature. */
+export function groupsOf({ beatsPerBar, beatUnit, groups }: SectionMeter): readonly number[] {
+  return groups ?? groupSizes(beatsPerBar, beatUnit);
+}
+
+/** The beat each group starts on. */
+export function groupStarts(groups: readonly number[]): number[] {
+  let next = 0;
+  return groups.map((size) => {
+    const start = next;
+    next += size;
+    return start;
+  });
+}
+
 /** The click's accents for a section with its own meter: the bar, then each later group. */
 export function meterLevels({ beatsPerBar, groups }: SectionMeter) {
-  const starts = new Set<number>();
-  let at = 0;
-  for (const size of groups ?? []) {
-    starts.add(at);
-    at += size;
-  }
+  const starts = groupStarts(groups ?? []);
   return Array.from({ length: beatsPerBar }, (_, i) =>
-    i === 0 ? 'accent' : starts.has(i) ? 'medium' : 'normal',
+    i === 0 ? 'accent' : starts.includes(i) ? 'medium' : 'normal',
   ) as ('accent' | 'medium' | 'normal')[];
 }
 
@@ -173,6 +185,22 @@ export function setLaneName(drums: Drums, lane: Lane, name: string): void {
 
 export function stepsPerBar(beatsPerBar: number, beatUnit: number): number {
   return (beatsPerBar * 16) / beatUnit;
+}
+
+/** A bar as the grid shows it: how many squares a beat has, and the squares of each group. */
+export function barLayout(meter: SectionMeter): {
+  steps: number;
+  perBeat: number;
+  groups: { first: number; steps: number }[];
+} {
+  const steps = stepsPerBar(meter.beatsPerBar, meter.beatUnit);
+  const perBeat = steps / meter.beatsPerBar;
+  const sizes = groupsOf(meter);
+  const groups = groupStarts(sizes).map((beat, i) => ({
+    first: beat * perBeat,
+    steps: (sizes[i] as number) * perBeat,
+  }));
+  return { steps, perBeat, groups };
 }
 
 export function emptySection(name: string): DrumSection {

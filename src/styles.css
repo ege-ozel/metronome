@@ -3561,12 +3561,62 @@ html.depth-25d .knob {
 .drum-scroll {
   overflow-x: auto;
 }
+.drum-scroll:is(.has-before, .has-more) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-before, 0px),
+    #000 calc(100% - var(--fade-more, 0px)),
+    transparent
+  );
+}
+.drum-scroll.has-before {
+  --fade-before: 40px;
+}
+.drum-scroll.has-more {
+  --fade-more: 40px;
+}
 
 .drum-grid {
+  /* Columns taken by the drums' names, before the squares. */
+  --names: 1;
   display: grid;
-  grid-template-columns: auto repeat(var(--steps, 16), minmax(15px, 1fr));
+  grid-template-columns: auto repeat(var(--steps, 16), minmax(17px, 1fr));
   gap: 3px 2px;
   align-items: center;
+  position: relative;
+  isolation: isolate;
+}
+
+/* An accent group of the bar, behind its squares: every second one is tinted. They come first in
+   the grid. */
+.drum-group {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 -1px;
+  grid-column: calc(var(--names) + var(--first) + 1) / span var(--length);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.drum-group:nth-child(even) {
+  background: color-mix(in srgb, var(--accent-color) 10%, transparent);
+}
+
+/* The beats, each over the first of its squares. */
+.drum-count {
+  grid-column: span var(--per-beat);
+  justify-self: start;
+  width: calc(100% / var(--per-beat));
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.drum-count.is-group {
+  color: var(--accent-color);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .drum-lane {
@@ -3721,10 +3771,6 @@ html.depth-25d .knob {
   display: none;
 }
 
-.drum-cell.is-beat {
-  border-left: 2px solid var(--accent-color);
-}
-
 .drum-cell[data-value="1"] {
   background: color-mix(in srgb, var(--accent-color) 65%, transparent);
 }
@@ -3734,8 +3780,17 @@ html.depth-25d .knob {
   box-shadow: 0 0 6px var(--accent-glow);
 }
 
+/* Outlined, so a ghost note is not taken for an empty square of a tinted group. */
 .drum-cell[data-value="3"] {
   background: color-mix(in srgb, var(--accent-color) 25%, transparent);
+  border-color: color-mix(in srgb, var(--accent-color) 60%, transparent);
+}
+
+.drum-cell.is-beat {
+  border-left-color: color-mix(in srgb, var(--accent-color) 45%, transparent);
+}
+.drum-cell.is-group {
+  border-left: 2px solid var(--accent-color);
 }
 
 .drum-cell.is-now {
@@ -3835,6 +3890,38 @@ html.depth-25d .knob {
   padding: 10px 18px;
   font-size: 15px;
   font-weight: 600;
+}
+
+/* On a phone each drum's name goes above its squares and the grid runs to the edges of the sheet:
+   the squares of a 9/8 bar then all fit, about 20px wide. */
+@media (max-width: 480px) {
+  .drum-scroll {
+    margin-inline: -20px;
+    padding-inline: 7px;
+  }
+  .drum-grid {
+    --names: 0;
+    grid-template-columns: repeat(var(--steps, 16), minmax(17px, 1fr));
+    gap: 2px 1px;
+  }
+  .drum-count-corner {
+    display: none;
+  }
+  .drum-lane {
+    grid-column: 1 / -1;
+    justify-self: start;
+    position: sticky;
+    left: 0;
+    min-width: 72px;
+    padding: 0 12px 0 1px;
+    line-height: 20px;
+  }
+  /* The gaps above and below are the name's too, for a finger. */
+  .drum-lane::before {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+  }
 }
 
 /* Four tabs beside the title on the narrowest phones. */

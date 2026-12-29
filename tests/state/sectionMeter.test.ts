@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { loopSection, putLoop } from '../../src/state/drumLoops';
 import {
   applyRhythm,
+  barLayout,
   emptySection,
+  groupStarts,
+  groupsOf,
   meterLevels,
   meterOf,
   pulsesFor,
+  type SectionMeter,
   sanitizeDrums,
 } from '../../src/state/drums';
 
@@ -72,5 +76,43 @@ describe('section meter', () => {
     const section = { ...emptySection('x'), meter: { beatsPerBar: 7, beatUnit: 8 as const } };
     const [loop] = putLoop([], section, 14, 'id') ?? [];
     expect(loop && loopSection(loop).meter).toEqual({ beatsPerBar: 7, beatUnit: 8 });
+  });
+});
+
+describe('groups of a signature', () => {
+  const nine: SectionMeter = { beatsPerBar: 9, beatUnit: 8 };
+  const grouped: SectionMeter = { ...nine, groups: [2, 2, 2, 3] };
+
+  it("are the meter's own, or the usual ones", () => {
+    expect(groupsOf(grouped)).toEqual([2, 2, 2, 3]);
+    expect(groupsOf(nine)).toEqual([3, 3, 3]);
+    expect(groupsOf({ beatsPerBar: 6, beatUnit: 8 })).toEqual([3, 3]);
+    expect(groupsOf({ beatsPerBar: 12, beatUnit: 8 })).toEqual([3, 3, 3, 3]);
+    expect(groupsOf(common)).toEqual([2, 2]);
+  });
+
+  it('start where the ones before them end', () => {
+    expect(groupStarts([2, 2, 2, 3])).toEqual([0, 2, 4, 6]);
+    expect(groupStarts([])).toEqual([]);
+  });
+
+  it('cover every square of the bar', () => {
+    expect(barLayout(common)).toEqual({
+      steps: 16,
+      perBeat: 4,
+      groups: [
+        { first: 0, steps: 8 },
+        { first: 8, steps: 8 },
+      ],
+    });
+    expect(barLayout(grouped)).toMatchObject({ steps: 18, perBeat: 2 });
+    expect(barLayout(grouped).groups.map((g) => g.first)).toEqual([0, 4, 8, 12]);
+    expect(barLayout(nine).groups.map((g) => g.first)).toEqual([0, 6, 12]);
+    for (const beatUnit of [2, 4, 8, 16] as const) {
+      for (let beatsPerBar = 1; beatsPerBar <= 16; beatsPerBar++) {
+        const { steps, groups } = barLayout({ beatsPerBar, beatUnit });
+        expect(groups.reduce((sum, g) => sum + g.steps, 0)).toBe(steps);
+      }
+    }
   });
 });

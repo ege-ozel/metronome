@@ -13,6 +13,7 @@ import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../st
 import {
   applyRhythm,
   type BeatRange,
+  barLayout,
   barPosition,
   DEFAULT_DRUM_SOUNDS,
   type DrumSection,
@@ -474,11 +475,10 @@ export function mountDrumEditor({
     changed();
   };
 
-  const cell = (lane: Lane, step: number, beatStart: boolean): HTMLButtonElement => {
+  const cell = (lane: Lane, step: number): HTMLButtonElement => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'drum-cell';
-    el.classList.toggle('is-beat', beatStart);
     el.dataset.lane = lane;
     el.dataset.step = String(step);
     if (locked) el.setAttribute('aria-disabled', 'true');
@@ -494,22 +494,43 @@ export function mountDrumEditor({
     el.setAttribute('aria-label', `${laneName(lane)} ${step + 1}: ${t(`drums.value.${value}`)}`);
   };
 
+  /** A bar too long for the screen fades out on the side where it goes on. */
+  const scroller = byId('drumScroll');
+  const showCut = (): void => {
+    const { scrollLeft, clientWidth, scrollWidth } = scroller;
+    scroller.classList.toggle('has-before', scrollLeft > 1);
+    scroller.classList.toggle('has-more', scrollLeft + clientWidth < scrollWidth - 1);
+  };
+  scroller.addEventListener('scroll', showCut, { passive: true });
+  new ResizeObserver(showCut).observe(scroller);
+
   function renderGrid(): void {
-    const s = meter();
-    const steps = stepsPerBar(s.beatsPerBar, s.beatUnit);
-    const perBeat = Math.max(1, 16 / s.beatUnit);
-    // Compound meters group by three eighths; 16th-note meters by four.
-    const group = s.beatUnit === 8 && s.beatsPerBar % 3 === 0 ? 6 : perBeat > 1 ? perBeat : 4;
-    // A meter with its own accent groups marks where each group starts.
-    const starts = new Set<number>();
-    let at = 0;
-    for (const size of s.groups ?? []) {
-      starts.add(at * perBeat);
-      at += size;
-    }
+    const { steps, perBeat, groups } = barLayout(meter());
+    const starts = new Set(groups.map((group) => group.first));
     grid.style.setProperty('--steps', String(steps));
+    grid.style.setProperty('--per-beat', String(perBeat));
     litColumn = -1;
+    // Only for the eye: the squares already say which step they are.
+    const mark = (className: string, text = ''): HTMLElement => {
+      const el = document.createElement('span');
+      el.className = className;
+      el.textContent = text;
+      el.setAttribute('aria-hidden', 'true');
+      return el;
+    };
     grid.replaceChildren(
+      ...groups.map(({ first, steps: length }) => {
+        const block = mark('drum-group');
+        block.style.setProperty('--first', String(first));
+        block.style.setProperty('--length', String(length));
+        return block;
+      }),
+      mark('drum-count-corner'),
+      ...Array.from({ length: steps / perBeat }, (_, beat) => {
+        const count = mark('drum-count', String(beat + 1));
+        count.classList.toggle('is-group', starts.has(beat * perBeat));
+        return count;
+      }),
       ...ROWS.flatMap((lane) => {
         const label = document.createElement('button');
         label.type = 'button';
@@ -519,12 +540,16 @@ export function mountDrumEditor({
         label.addEventListener('click', () => void pickSound(lane));
         return [
           label,
-          ...Array.from({ length: steps }, (_, i) =>
-            cell(lane, shownBar * steps + i, s.groups ? starts.has(i) : i % group === 0),
-          ),
+          ...Array.from({ length: steps }, (_, i) => {
+            const el = cell(lane, shownBar * steps + i);
+            el.classList.toggle('is-beat', perBeat > 1 && i % perBeat === 0);
+            el.classList.toggle('is-group', starts.has(i));
+            return el;
+          }),
         ];
       }),
     );
+    showCut();
   }
 
   function render(): void {
