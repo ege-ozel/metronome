@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { secondsPerBeat } from '../../src/engine/timing';
 import { MidiError, midiDrums } from '../../src/state/midiImport';
+import { DEFAULT_SETTINGS, patternFromSettings } from '../../src/state/settings';
 
 const TPQ = 96;
 const STEP = TPQ / 4;
@@ -108,9 +110,19 @@ describe('MIDI drums', () => {
   });
 
   it('takes the signature, and counts tempo in its beats', () => {
-    const song = read([tempo(60), signature(6, 3), hit(0, 36), hit(12, 36)]);
-    expect([song.bpm, song.beatsPerBar, song.beatUnit]).toEqual([120, 6, 8]);
+    const song = read([tempo(60), signature(7, 3), hit(0, 36), hit(14, 36)]);
+    expect([song.bpm, song.beatsPerBar, song.beatUnit]).toEqual([120, 7, 8]);
     expect(song.drums.sections[0]?.repeat).toBe(2);
+  });
+
+  it('counts a compound meter in dotted quarters, so its notes keep their length', () => {
+    for (const beats of [6, 9, 12]) {
+      const song = read([tempo(120), signature(beats, 3), hit(0, 36)]);
+      expect([song.bpm, song.beatsPerBar, song.beatUnit]).toEqual([80, beats, 8]);
+      const { bpm, pulsesPerBeat } = patternFromSettings({ ...DEFAULT_SETTINGS, ...song });
+      // An eighth at 120 quarters a minute.
+      expect(secondsPerBeat(bpm) / pulsesPerBeat).toBeCloseTo(0.25);
+    }
   });
 
   it('counts notes it has no drum for', () => {

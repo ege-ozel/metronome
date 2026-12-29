@@ -9,7 +9,7 @@ import {
   MAX_SECTIONS,
   stepsPerBar,
 } from './drums';
-import { BEAT_UNITS, type BeatUnit, MAX_BEATS } from './settings';
+import { BEAT_UNITS, type BeatUnit, isCompoundMeter, MAX_BEATS } from './settings';
 
 /** A drum part read from a Standard MIDI File. */
 export interface MidiDrums {
@@ -241,8 +241,9 @@ export function midiDrums(bytes: Uint8Array, sectionName: (n: number) => string)
   const { sections, droppedBars } = sectionsFromHits(hits, perBar, sectionName);
 
   return {
-    // The app counts tempo in beats of the signature; MIDI counts it in quarters.
-    bpm: clampBpm((quarterBpm * beatUnit) / 4),
+    // MIDI counts tempo in quarters. The app counts it in beats of the signature, and in dotted
+    // quarters (three eighths) in a compound meter.
+    bpm: clampBpm((quarterBpm * beatUnit) / 4 / (isCompoundMeter(beatsPerBar, beatUnit) ? 3 : 1)),
     beatsPerBar,
     beatUnit,
     drums: { sections },
