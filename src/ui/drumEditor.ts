@@ -7,6 +7,7 @@ import { DetectError, detectDrums } from '../sounds/drumDetect';
 import type { SoundLibrary } from '../sounds/soundLibrary';
 import type { SoundStore } from '../sounds/soundStore';
 import { BUILTIN_SOUNDS } from '../sounds/synth';
+import { loadDrumClick, saveDrumClick } from '../state/drumChoices';
 import { DRUM_EXAMPLES, type RhythmGroup } from '../state/drumExamples';
 import { type DrumLoop, loadLoops, loopSection, putLoop, saveLoops } from '../state/drumLoops';
 import {
@@ -211,7 +212,7 @@ export function mountDrumEditor({
   /** Bars added to the transport's count, so the song continues where an editor loop left it. */
   let shift = 0;
   let repeatSong = false;
-  let click = false;
+  let click = loadDrumClick(storage);
   /** The view follows the playing section until the user picks one themselves. */
   let follow = false;
   let frame = 0;
@@ -1088,6 +1089,7 @@ export function mountDrumEditor({
   };
   const toggleClick = (): void => {
     click = !click;
+    saveDrumClick(storage, click);
     render();
     changed();
   };
