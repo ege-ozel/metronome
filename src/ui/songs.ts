@@ -1,4 +1,5 @@
 import { format, t } from '../i18n/i18n';
+import { TrackStore } from '../sounds/trackStore';
 import type { Drums } from '../state/drums';
 import type { Settings } from '../state/settings';
 import { decodeShare, encodeShare } from '../state/shareLink';
@@ -15,6 +16,7 @@ import {
   songPatch,
 } from '../state/songs';
 import type { Store } from '../state/store';
+import { orphanTracks } from '../state/track';
 import { mountDeleteConfirm } from './deleteConfirm';
 import { byId, closeOnBackdropClick } from './dom';
 import type { Toast } from './toast';
@@ -55,6 +57,7 @@ export function mountSongs({
   onCurrentChange: () => void;
 }): Songs {
   let book: SongBook = loadBook(storage);
+  const tracks = new TrackStore();
   const dialog = byId<HTMLDialogElement>('songsDialog');
   const importDialog = byId<HTMLDialogElement>('importDialog');
   const nameInput = byId<HTMLInputElement>('songName');
@@ -188,12 +191,11 @@ export function mountSongs({
     remove.title = t('songs.delete');
     remove.setAttribute('aria-label', t('songs.delete'));
     remove.innerHTML = trashIcon;
-    mountDeleteConfirm(remove, () =>
-      commit({
-        songs: book.songs.filter((s) => s.id !== song.id),
-        currentId: book.currentId === song.id ? null : book.currentId,
-      }),
-    );
+    mountDeleteConfirm(remove, () => {
+      const kept = book.songs.filter((s) => s.id !== song.id);
+      for (const id of orphanTracks([song], kept)) void tracks.remove(id).catch(() => {});
+      commit({ songs: kept, currentId: book.currentId === song.id ? null : book.currentId });
+    });
 
     item.append(pick, drumsButton, up, down, save, send, remove);
     return item;

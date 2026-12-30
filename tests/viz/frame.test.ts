@@ -12,6 +12,7 @@ const beat = (overrides: Partial<BeatEvent> = {}): BeatEvent => ({
   barIndex: 0,
   level: 'normal',
   silent: false,
+  bpm: 120,
   ...overrides,
 });
 

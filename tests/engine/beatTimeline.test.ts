@@ -10,6 +10,7 @@ const beat = (time: number, duration = 0.5): BeatEvent => ({
   barIndex: 0,
   level: 'normal',
   silent: false,
+  bpm: 120,
 });
 
 describe('BeatTimeline', () => {

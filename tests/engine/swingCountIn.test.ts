@@ -43,6 +43,7 @@ describe('swing', () => {
       barIndex: 0,
       level: 'accent',
       silent: false,
+      bpm: 120,
     };
     const at = (heardTime: number) =>
       computeFrame({
@@ -85,6 +86,7 @@ describe('count-in visuals', () => {
       barIndex: -1,
       level: 'accent',
       silent: false,
+      bpm: 120,
     };
     const frame = computeFrame({
       running: true,

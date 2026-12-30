@@ -14,6 +14,8 @@ export interface BeatEvent {
   level: BeatLevel;
   /** No sound in this bar (silent bars trainer). */
   silent: boolean;
+  /** The tempo in force when this beat was scheduled. */
+  bpm: number;
 }
 
 export interface Pattern {
@@ -118,6 +120,7 @@ export class Scheduler {
         barIndex: this.barIndex,
         level: pattern.levels[this.beatInBar] ?? (this.beatInBar === 0 ? 'accent' : 'normal'),
         silent: pattern.silent ?? false,
+        bpm: pattern.bpm,
       };
       this.stats.scheduled++;
       this.stats.minLead = Math.min(this.stats.minLead, beat.time - now);
