@@ -78,6 +78,18 @@ export function applyRhythm(
   return next;
 }
 
+export const meterText = ({ beatsPerBar, beatUnit, groups }: SectionMeter): string =>
+  `${beatsPerBar}/${beatUnit}${groups ? ` (${groups.join('+')})` : ''}`;
+
+/** A signature typed by hand, such as "11" or "3+2+2+3"; null when it does not fit a bar. */
+export function parseMeter(text: string, beatUnit: SectionMeter['beatUnit']): SectionMeter | null {
+  if (!/^\s*\d+(\s*\+\s*\d+)*\s*$/.test(text)) return null;
+  const parts = text.split('+').map(Number);
+  const beatsPerBar = parts.reduce((sum, n) => sum + n, 0);
+  if (parts.some((n) => n < 1) || beatsPerBar > MAX_METER_BEATS) return null;
+  return { beatsPerBar, beatUnit, ...(parts.length > 1 && { groups: parts }) };
+}
+
 export function sanitizeMeter(raw: unknown): SectionMeter | undefined {
   const { beatsPerBar, beatUnit, groups } = (raw ?? {}) as Record<string, unknown>;
   const count = (v: unknown): v is number =>

@@ -4124,3 +4124,21 @@ html.depth-25d .knob {
   gap: 8px;
   margin: 14px 0 6px;
 }
+
+.drum-meter-groups {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--panel-lo);
+}
+.drum-meter-own {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.drum-meter-own input {
+  flex: 1 1 110px;
+  min-width: 0;
+}

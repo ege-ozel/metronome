@@ -33,6 +33,7 @@ import {
   MAX_SECTION_NAME,
   MAX_SECTIONS,
   meterOf,
+  meterText,
   moveSection,
   nextBars,
   paintStep,
@@ -55,6 +56,7 @@ import { MAX_TRACK_TEXT, patternOrigin, startsSong } from '../state/track';
 import { mountDeleteConfirm } from './deleteConfirm';
 import { byId, closeOnBackdropClick } from './dom';
 import { BPM_HOLD_INTERVAL, mountHoldRepeat } from './holdRepeat';
+import { mountMeterSheet } from './meterSheet';
 import { openChoicePicker, type PickerChoice } from './soundPicker';
 import type { PreviewSound } from './soundPreview';
 
@@ -73,23 +75,6 @@ const RHYTHM_GROUPS: readonly RhythmGroup[] = [
 ];
 
 /** The signatures offered for a section; aksak ones carry their grouping. */
-const METERS: readonly SectionMeter[] = [
-  { beatsPerBar: 2, beatUnit: 4 },
-  { beatsPerBar: 3, beatUnit: 4 },
-  { beatsPerBar: 4, beatUnit: 4 },
-  { beatsPerBar: 5, beatUnit: 4 },
-  { beatsPerBar: 7, beatUnit: 4 },
-  { beatsPerBar: 5, beatUnit: 8, groups: [3, 2] },
-  { beatsPerBar: 5, beatUnit: 8, groups: [2, 3] },
-  { beatsPerBar: 6, beatUnit: 8 },
-  { beatsPerBar: 7, beatUnit: 8, groups: [2, 2, 3] },
-  { beatsPerBar: 7, beatUnit: 8, groups: [3, 2, 2] },
-  { beatsPerBar: 9, beatUnit: 8, groups: [2, 2, 2, 3] },
-  { beatsPerBar: 9, beatUnit: 8 },
-  { beatsPerBar: 10, beatUnit: 8, groups: [3, 2, 2, 3] },
-  { beatsPerBar: 12, beatUnit: 8 },
-];
-
 /** The signature of a rhythm saved before rhythms kept their own. */
 const meterForSteps = (steps: number): SectionMeter =>
   steps % 4 === 0
@@ -277,11 +262,9 @@ export function mountDrumEditor({
   let note: { of: DrumSection; meter: SectionMeter; change: MeterChange } | null = null;
   const noteText = byId('drumMeterText');
   const noteRhythm = byId<HTMLButtonElement>('drumMeterRhythm');
-  const meterSelect = byId<HTMLSelectElement>('drumMeter');
-  // The choices open in the app's own sheet: a phone's native list has no way out but Back.
+  // Picked in the app's own sheet: a phone's native list has no way out but Back.
   const meterButton = byId<HTMLButtonElement>('drumMeterBtn');
-  const meterDialog = byId<HTMLDialogElement>('drumMeterDialog');
-  const meterOptions = byId('drumMeterOptions');
+  const meterSheet = mountMeterSheet();
   const importDialog = byId<HTMLDialogElement>('drumImportDialog');
   const midiBars = [...byId('drumMidiBars').querySelectorAll<HTMLButtonElement>('button')];
   const undoButton = byId<HTMLButtonElement>('drumUndoBtn');
@@ -831,22 +814,14 @@ export function mountDrumEditor({
     for (const button of [...brushButtons, clearButton]) button.disabled = locked;
   }
 
-  const meterText = ({ beatsPerBar, beatUnit, groups }: SectionMeter): string =>
-    `${beatsPerBar}/${beatUnit}${groups ? ` (${groups.join('+')})` : ''}`;
+  const songMeterText = ({ beatsPerBar, beatUnit }: Settings): string =>
+    format('drums.meterSong', { sig: `${beatsPerBar}/${beatUnit}` });
 
   function renderMeter(song: Settings): void {
     const own = section().meter;
-    const list = own && !METERS.some((m) => meterText(m) === meterText(own)) ? [own] : [];
-    meterSelect.replaceChildren(
-      new Option(format('drums.meterSong', { sig: `${song.beatsPerBar}/${song.beatUnit}` }), ''),
-      ...[...list, ...METERS].map((m) => new Option(meterText(m))),
-    );
-    meterSelect.value = own ? meterText(own) : '';
-    meterButton.textContent = `${meterSelect.selectedOptions[0]?.text} \u25BE`;
-    meterButton.setAttribute(
-      'aria-label',
-      `${t('drums.meter')}: ${meterSelect.value || song.beatsPerBar + '/' + song.beatUnit}`,
-    );
+    const shown = own ? meterText(own) : songMeterText(song);
+    meterButton.textContent = `${shown} \u25BE`;
+    meterButton.setAttribute('aria-label', `${t('drums.meter')}: ${shown}`);
   }
 
   const describe = ({ meter: now, change }: NonNullable<typeof note>): string => {
@@ -1222,36 +1197,8 @@ export function mountDrumEditor({
     nameInput.value = section().name;
     change();
   });
-  closeOnBackdropClick(meterDialog);
   closeOnBackdropClick(importDialog);
-  meterButton.addEventListener('click', () => {
-    meterOptions.replaceChildren(
-      ...[...meterSelect.options].map((option) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'chip';
-        chip.textContent = option.text;
-        chip.setAttribute('aria-pressed', String(option.selected));
-        chip.addEventListener('click', () => {
-          meterSelect.value = option.value;
-          meterDialog.close();
-          meterSelect.dispatchEvent(new Event('change'));
-        });
-        return chip;
-      }),
-    );
-    meterDialog.showModal();
-  });
-  byId('drumImportBtn').addEventListener('click', () => importDialog.showModal());
-  for (const button of midiBars) {
-    button.addEventListener('click', () => {
-      for (const other of midiBars) other.setAttribute('aria-pressed', String(other === button));
-    });
-  }
-  meterSelect.addEventListener('change', () => {
-    const picked = [...METERS, ...(section().meter ? [section().meter as SectionMeter] : [])].find(
-      (m) => meterText(m) === meterSelect.value,
-    );
+  const setMeter = (picked: SectionMeter | null): void => {
     const { beatsPerBar, beatUnit } = store.get();
     const before = meter();
     clearRange();
@@ -1263,7 +1210,16 @@ export function mountDrumEditor({
     change();
     note = noteFor(section(), before);
     renderNote();
-  });
+  };
+  meterButton.addEventListener('click', () =>
+    meterSheet.show(section().meter, songMeterText(store.get()), setMeter),
+  );
+  byId('drumImportBtn').addEventListener('click', () => importDialog.showModal());
+  for (const button of midiBars) {
+    button.addEventListener('click', () => {
+      for (const other of midiBars) other.setAttribute('aria-pressed', String(other === button));
+    });
+  }
   undoButton.addEventListener('click', () => {
     if (!undo) return;
     clearRange();
