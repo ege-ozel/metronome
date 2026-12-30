@@ -54,6 +54,7 @@ import type { Store } from '../state/store';
 import { MAX_TRACK_TEXT, patternOrigin, startsSong } from '../state/track';
 import { mountDeleteConfirm } from './deleteConfirm';
 import { byId, closeOnBackdropClick } from './dom';
+import { BPM_HOLD_INTERVAL, mountHoldRepeat } from './holdRepeat';
 import { openChoicePicker, type PickerChoice } from './soundPicker';
 import type { PreviewSound } from './soundPreview';
 
@@ -1364,9 +1365,11 @@ export function mountDrumEditor({
     ['drumSlowerBtn', -1],
     ['drumFasterBtn', 1],
   ] as const) {
-    byId(id).addEventListener('click', () => {
-      store.set({ bpm: clampBpm(store.get().bpm + delta) });
-    });
+    mountHoldRepeat(
+      byId(id),
+      () => store.set({ bpm: clampBpm(store.get().bpm + delta) }),
+      BPM_HOLD_INTERVAL,
+    );
   }
   barSwitch.addEventListener('click', (event) => {
     const button = (event.target as Element).closest('button');
