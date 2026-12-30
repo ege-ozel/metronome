@@ -30,6 +30,7 @@ import { mountDeleteConfirm } from './ui/deleteConfirm';
 import { mountDialHub } from './ui/dialHub';
 import { byId } from './ui/dom';
 import { type DrumEditor, mountDrumEditor } from './ui/drumEditor';
+import { mountDrumFocus } from './ui/drumFocus';
 import { type DrumStage, mountDrumStage } from './ui/drumStage';
 import { mountErrorFloor } from './ui/errorFloor';
 import { mountInfoButtons } from './ui/infoButtons';
@@ -150,6 +151,7 @@ let cachedPattern: Pattern | null = null;
 // Set once the editor is mounted, below; the engine only asks while playing.
 let drumEditor: DrumEditor | undefined;
 let drumStage: DrumStage | undefined;
+let drumFocus: ReturnType<typeof mountDrumFocus> | undefined;
 // With nothing written yet, play stays a plain metronome instead of a silent bar.
 const drumming = (): boolean => (drumEditor?.isOpen() && drumEditor.hasDrums()) ?? false;
 const engine = new AudioEngine({
@@ -542,6 +544,7 @@ const transport = mountTransport({
     knob.invalidate();
     viz.invalidate();
     drumEditor?.sync();
+    drumFocus?.sync();
     drumStage?.invalidate();
     if (!engine.running) {
       // Stopping the metronome pauses the timer (keeping it on screen) rather than resetting
@@ -646,6 +649,7 @@ songs = mountSongs({
   },
 });
 drumStage = mountDrumStage({ store, engine, editor: drumEditor, storage, onHeardBar });
+drumFocus = mountDrumFocus({ isRunning: () => engine.running, toggle: transport.toggle });
 mountPracticeLogView({
   getLog: () => {
     flushPractice();
