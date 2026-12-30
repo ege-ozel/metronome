@@ -134,6 +134,8 @@ export interface DrumEditor {
   isOpen(): boolean;
   /** False until a step is written; the transport then stays a plain metronome. */
   hasDrums(): boolean;
+  /** The one tempo the track in use is heard at; undefined with no track. */
+  trackBpm(): number | undefined;
   open(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
   /** Puts a song's drums on the Drums tab. */
   show(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
@@ -1428,6 +1430,7 @@ export function mountDrumEditor({
   return {
     isOpen: active,
     hasDrums: () => hasHits(drums),
+    trackBpm: () => (active() ? drums.track?.bpm : undefined),
     open(name, existing, onSave) {
       if (engine.running) void toggle();
       load(name, existing, onSave);

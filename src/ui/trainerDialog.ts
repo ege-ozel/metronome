@@ -1,5 +1,5 @@
 import { clampBpm } from '../engine/timing';
-import { t } from '../i18n/i18n';
+import { format, t } from '../i18n/i18n';
 import {
   MAX_SILENT_CYCLE_BARS,
   MAX_STEP_BARS,
@@ -32,15 +32,24 @@ const NUMBER_FIELDS: Record<NumberField, (n: number) => number> = {
 export function mountTrainerDialog({
   store,
   startBpm,
+  trackBpm,
 }: {
   store: Store<Settings>;
   /** The tempo the ramp starts from: the dial's value before any steps were added. */
   startBpm: () => number;
+  trackBpm: () => number | undefined;
 }): void {
   const dialog = byId<HTMLDialogElement>('trainerDialog');
   const openButton = byId<HTMLButtonElement>('trainerBtn');
   closeOnBackdropClick(dialog);
-  openButton.addEventListener('click', () => dialog.showModal());
+  const trackNote = byId('trainerTrackNote');
+  openButton.addEventListener('click', () => {
+    // Said before the speed trainer is used, not only once the track has gone silent.
+    const bpm = trackBpm();
+    trackNote.hidden = bpm === undefined;
+    trackNote.textContent = bpm === undefined ? '' : format('trainer.trackNote', { bpm });
+    dialog.showModal();
+  });
 
   const patch = (change: Partial<TrainerSettings>): void => {
     store.set({ trainer: { ...store.get().trainer, ...change } });

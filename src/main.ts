@@ -597,7 +597,11 @@ mountControls({ store, toggle: transport.toggle });
 mountSignatureDialog({ store, onChanged: (before) => drumEditor?.songMeterChanged(before) });
 mountPolyrhythmControls({ store });
 mountBarCounterDialog({ store, toast });
-mountTrainerDialog({ store, startBpm: () => chosenTempo.bpm });
+mountTrainerDialog({
+  store,
+  startBpm: () => chosenTempo.bpm,
+  trackBpm: () => drumEditor?.trackBpm(),
+});
 mountPracticeTimerDialog({
   store,
   // Only Start applies a new length: editing it in the dialog leaves a running timer alone.
