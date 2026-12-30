@@ -134,6 +134,8 @@ export interface DrumEditor {
   isOpen(): boolean;
   /** False until a step is written; the transport then stays a plain metronome. */
   hasDrums(): boolean;
+  /** The one tempo the track in use is heard at; undefined with no track. */
+  trackBpm(): number | undefined;
   open(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
   /** Puts a song's drums on the Drums tab. */
   show(name: string, drums: Drums | undefined, save: (drums: Drums) => void): void;
@@ -276,6 +278,12 @@ export function mountDrumEditor({
   const noteText = byId('drumMeterText');
   const noteRhythm = byId<HTMLButtonElement>('drumMeterRhythm');
   const meterSelect = byId<HTMLSelectElement>('drumMeter');
+  // The choices open in the app's own sheet: a phone's native list has no way out but Back.
+  const meterButton = byId<HTMLButtonElement>('drumMeterBtn');
+  const meterDialog = byId<HTMLDialogElement>('drumMeterDialog');
+  const meterOptions = byId('drumMeterOptions');
+  const importDialog = byId<HTMLDialogElement>('drumImportDialog');
+  const midiBars = [...byId('drumMidiBars').querySelectorAll<HTMLButtonElement>('button')];
   const undoButton = byId<HTMLButtonElement>('drumUndoBtn');
   const brushButtons = [
     ...byId('drumBrush').querySelectorAll<HTMLButtonElement>('button[data-brush]'),
@@ -634,7 +642,8 @@ export function mountDrumEditor({
     try {
       if (file.size > MAX_MIDI_BYTES) throw new MidiError('invalid');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const barsEach = Number(byId<HTMLSelectElement>('drumMidiBars').value) || 1;
+      const pressed = midiBars.find((b) => b.getAttribute('aria-pressed') === 'true');
+      const barsEach = Number(pressed?.dataset.bars) || 1;
       const keepLead = byId<HTMLInputElement>('drumMidiLead').checked;
       part = midiDrums(bytes, (n) => format('drums.section', { n }), barsEach, keepLead);
     } catch (error) {
@@ -759,6 +768,9 @@ export function mountDrumEditor({
     selected = Math.min(selected, drums.sections.length - 1);
     const current = section();
     shownBar = Math.min(shownBar, current.bars - 1);
+    // Equal sections sit in even columns; only unequal ones are sized by their length.
+    const lengths = new Set(drums.sections.map((item) => item.bars * item.repeat));
+    chips.classList.toggle('is-even', lengths.size === 1);
     chips.replaceChildren(
       ...drums.sections.map((item, i) => {
         const chip = document.createElement('button');
@@ -830,6 +842,11 @@ export function mountDrumEditor({
       ...[...list, ...METERS].map((m) => new Option(meterText(m))),
     );
     meterSelect.value = own ? meterText(own) : '';
+    meterButton.textContent = `${meterSelect.selectedOptions[0]?.text} \u25BE`;
+    meterButton.setAttribute(
+      'aria-label',
+      `${t('drums.meter')}: ${meterSelect.value || song.beatsPerBar + '/' + song.beatUnit}`,
+    );
   }
 
   const describe = ({ meter: now, change }: NonNullable<typeof note>): string => {
@@ -1083,7 +1100,9 @@ export function mountDrumEditor({
       const file = fileInput.files?.[0];
       // Cleared so picking the same file again is noticed.
       fileInput.value = '';
-      if (file) void read(file);
+      if (!file) return;
+      importDialog.close();
+      void read(file);
     });
   }
   byId('drumLoopSaveBtn').addEventListener('click', () => {
@@ -1203,6 +1222,32 @@ export function mountDrumEditor({
     nameInput.value = section().name;
     change();
   });
+  closeOnBackdropClick(meterDialog);
+  closeOnBackdropClick(importDialog);
+  meterButton.addEventListener('click', () => {
+    meterOptions.replaceChildren(
+      ...[...meterSelect.options].map((option) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.textContent = option.text;
+        chip.setAttribute('aria-pressed', String(option.selected));
+        chip.addEventListener('click', () => {
+          meterSelect.value = option.value;
+          meterDialog.close();
+          meterSelect.dispatchEvent(new Event('change'));
+        });
+        return chip;
+      }),
+    );
+    meterDialog.showModal();
+  });
+  byId('drumImportBtn').addEventListener('click', () => importDialog.showModal());
+  for (const button of midiBars) {
+    button.addEventListener('click', () => {
+      for (const other of midiBars) other.setAttribute('aria-pressed', String(other === button));
+    });
+  }
   meterSelect.addEventListener('change', () => {
     const picked = [...METERS, ...(section().meter ? [section().meter as SectionMeter] : [])].find(
       (m) => meterText(m) === meterSelect.value,
@@ -1428,6 +1473,7 @@ export function mountDrumEditor({
   return {
     isOpen: active,
     hasDrums: () => hasHits(drums),
+    trackBpm: () => (active() ? drums.track?.bpm : undefined),
     open(name, existing, onSave) {
       if (engine.running) void toggle();
       load(name, existing, onSave);

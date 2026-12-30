@@ -552,6 +552,41 @@
       <input id="shareOut" class="share-out" type="text" readonly hidden />
     </dialog>
 
+    <dialog id="drumMeterDialog" class="sheet" aria-labelledby="drumMeterTitle">
+      <form method="dialog" class="sheet-head">
+        <h2 id="drumMeterTitle" data-i18n="drums.meter">Time signature of this section</h2>
+        <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
+      </form>
+      <div id="drumMeterOptions" class="unit-row"></div>
+    </dialog>
+
+    <dialog id="drumImportDialog" class="sheet" aria-labelledby="drumImportTitle">
+      <form method="dialog" class="sheet-head">
+        <h2 id="drumImportTitle" data-i18n="drums.import">Import file</h2>
+        <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
+      </form>
+      <h3 class="sheet-sub" data-i18n="drums.midiHeading">MIDI file</h3>
+      <p class="sub-label" data-i18n="drums.midiBars">Bars per section</p>
+      <div id="drumMidiBars" class="unit-row">
+        <button type="button" class="chip" data-bars="1" aria-pressed="true">1</button>
+        <button type="button" class="chip" data-bars="2" aria-pressed="false">2</button>
+        <button type="button" class="chip" data-bars="4" aria-pressed="false">4</button>
+        <button type="button" class="chip" data-bars="8" aria-pressed="false">8</button>
+        <button type="button" class="chip" data-bars="16" aria-pressed="false">16</button>
+      </div>
+      <label class="drum-midi-lead">
+        <input type="checkbox" id="drumMidiLead" checked />
+        <span data-i18n="drums.midiLead">Keep empty bars at the start</span>
+      </label>
+      <p class="sub-label" data-i18n="drums.midiLeadHint">If the drums come in late in the file, the silence before them is kept, so they line up with the song.</p>
+      <button type="button" id="drumMidiBtn" class="wide-btn" data-i18n="drums.midiOpen">Open MIDI file</button>
+      <input type="file" id="drumMidiInput" accept=".mid,.midi,audio/midi" hidden />
+      <h3 class="sheet-sub" data-i18n="drums.audioHeading">Audio recording</h3>
+      <p class="sub-label" data-i18n="drums.audioHint">Listens to a short drum loop and writes what it hears.</p>
+      <button type="button" id="drumAudioBtn" class="wide-btn" data-i18n="drums.audioOpen">Detect from audio</button>
+      <input type="file" id="drumAudioInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden />
+    </dialog>
+
     <dialog id="drumDialog" class="sheet drum-sheet" aria-labelledby="drumTitle">
       <form method="dialog" class="sheet-head">
         <h2 id="drumTitle">Drums</h2>
@@ -567,7 +602,8 @@
         </button>
       </div>
       <div class="drum-row">
-        <select id="drumMeter" class="chip" data-i18n-aria-label="drums.meter" aria-label="Time signature of this section"></select>
+        <select id="drumMeter" hidden></select>
+        <button type="button" id="drumMeterBtn" class="chip" aria-haspopup="dialog"></button>
         <button type="button" id="drumBarsBtn" class="chip">1 bar</button>
         <span class="drum-stepper">
           <button type="button" id="drumLessBtn" class="chip" data-i18n-aria-label="drums.fewer" aria-label="Fewer repeats">−</button>
@@ -586,24 +622,6 @@
           <button type="button" id="drumLoopAddBtn" class="chip" aria-expanded="false" aria-controls="drumLibrary" data-i18n="drums.rhythms">Rhythms ▾</button>
           <div id="drumLibrary" hidden>
             <button type="button" id="drumLoopSaveBtn" class="chip" data-i18n="drums.saveLoop">Save this rhythm</button>
-            <label class="drum-midi-bars sub-label">
-              <span data-i18n="drums.midiBars">Bars per section</span>
-              <select id="drumMidiBars">
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="4">4</option>
-                <option value="8">8</option>
-                <option value="16">16</option>
-              </select>
-            </label>
-            <label class="drum-midi-bars sub-label">
-              <span data-i18n="drums.midiLead">Keep silent bars at the start</span>
-              <input type="checkbox" id="drumMidiLead" checked />
-            </label>
-            <button type="button" id="drumMidiBtn" class="chip" data-i18n="drums.midiOpen">Open MIDI file</button>
-            <input type="file" id="drumMidiInput" accept=".mid,.midi,audio/midi" hidden />
-            <button type="button" id="drumAudioBtn" class="chip" data-i18n="drums.audioOpen">Detect from audio</button>
-            <input type="file" id="drumAudioInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden />
             <p class="sub-label" data-i18n="drums.saved">Saved</p>
             <p id="drumLibraryEmpty" class="sub-label" data-i18n="drums.noLoops">Nothing saved yet.</p>
             <ul id="drumLibraryList" class="song-list"></ul>
@@ -611,6 +629,7 @@
             <ul id="drumExampleList" class="song-list"></ul>
           </div>
         </div>
+        <button type="button" id="drumImportBtn" class="chip" aria-haspopup="dialog" data-i18n="drums.import">Import file</button>
         <button type="button" id="drumUndoBtn" class="chip" data-i18n="drums.undoRhythm" hidden>Undo rhythm</button>
         <button type="button" id="drumClearBtn" class="chip" data-i18n="drums.clear">Reset</button>
       </div>
@@ -640,10 +659,14 @@
       </div>
       <div id="drumScroll" class="drum-scroll"><div id="drumGrid" class="drum-grid"></div></div>
       <p id="drumHint" class="sub-label drum-hint" data-i18n="drums.hint">Pick a brush, then tap or drag across squares.</p>
+      <h3 class="sheet-sub" data-i18n="drums.playback">Playback</h3>
       <div class="drum-row">
         <button type="button" id="drumLoopBtn" class="chip" aria-pressed="false" data-i18n="drums.loop">Loop this section</button>
         <button type="button" id="drumSongRepeatBtn" class="chip" aria-pressed="false" data-i18n="drums.repeatSong">Repeat song</button>
         <button type="button" id="drumClickBtn" class="chip" aria-pressed="false" data-i18n="drums.click">Metronome click</button>
+      </div>
+      <h3 class="sheet-sub" data-i18n="drums.track">Song track</h3>
+      <div class="drum-row">
         <button type="button" id="drumTrackBtn" class="chip" data-i18n="drums.trackAdd">Add track</button>
         <input type="file" id="drumTrackInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden />
       </div>
@@ -691,6 +714,7 @@
         <h3 class="sheet-sub" data-i18n="trainer.speed">Speed trainer</h3>
         <button type="button" class="chip" data-toggle="speedOn" aria-pressed="false">Off</button>
       </div>
+      <p class="update-note" id="trainerTrackNote" role="status" hidden></p>
       <p class="sub-label" data-i18n="trainer.target"></p>
       <div class="num-picker num-picker--row" data-field="targetBpm">
         <button type="button" class="round-step-btn">−</button>
