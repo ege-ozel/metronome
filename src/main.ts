@@ -675,6 +675,9 @@ if (new URLSearchParams(location.search).has('debug')) {
   mountDebugOverlay(byId('debug'), engine);
 }
 
+// An installed app has no browser bar to reload from.
+byId('reloadBtn').addEventListener('click', () => location.reload());
+
 if ('__TAURI_INTERNALS__' in window) {
   // The desktop app is updated by installing a new one, not by a service worker.
   byId('updateBlock').hidden = true;
