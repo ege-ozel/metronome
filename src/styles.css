@@ -4033,3 +4033,32 @@ html.depth-25d .knob {
   overflow-y: auto;
   padding: 2px;
 }
+
+/* Short screens (a browser with its bars, a small desktop pane): the panel gives up some size so
+   the visualiser above it keeps enough to be read. */
+@media (max-height: 680px) {
+  .controls {
+    padding-block: 10px;
+  }
+  .knob,
+  html.depth-25d .knob {
+    width: clamp(128px, 26dvh, 184px);
+  }
+  .col {
+    width: 52px;
+  }
+  .square-btn {
+    width: 52px;
+    height: 52px;
+  }
+  /* The drum stage takes the whole column, not a square: its corner buttons and legend sit beside
+     the circle, which is as tall as the room left, instead of on top of one another. */
+  .stage[data-viz="drums"] {
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  /* The legend's own line, under the circle instead of across it. */
+  .stage[data-viz="drums"] .drum-viz {
+    height: calc(100% - 16px);
+  }
+}
