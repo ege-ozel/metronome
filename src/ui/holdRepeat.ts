@@ -1,6 +1,13 @@
 const DEFAULT_INTERVAL_FOR = (n: number): number => (n > 10 ? 60 : n > 4 ? 120 : 300);
 
 /**
+ * A steeper ramp than the default stepper: BPM is a much larger range (20-400) than a bar count
+ * or a beat count, so holding +/- should reach its 25ms floor faster to actually feel like it's
+ * accelerating. Shared by every pair of tempo buttons, so they all move at the same speed.
+ */
+export const BPM_HOLD_INTERVAL = (n: number): number => (n > 8 ? 25 : n > 3 ? 70 : 150);
+
+/**
  * Wires a stepper button so a tap fires `step` once and holding it down repeats `step` on an
  * accelerating interval — by default starts at a comfortable 300ms, tightens to 120ms after a few
  * ticks and 60ms after that — until the pointer is released, instead of one step per manual click.
