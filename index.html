@@ -558,6 +558,19 @@
         <button type="submit" class="icon-btn" data-i18n-aria-label="close.ariaLabel" aria-label="Close">✕</button>
       </form>
       <div id="drumMeterOptions" class="unit-row"></div>
+      <div id="drumMeterGroups" class="unit-row drum-meter-groups" hidden></div>
+      <h3 class="sheet-sub" data-i18n="drums.meterOwn">Your own</h3>
+      <p class="sub-label" data-i18n="drums.meterOwnHint">The number of beats, or groups such as 3+2+2.</p>
+      <div class="drum-meter-own">
+        <input type="text" id="drumMeterInput" class="preset-save-input" inputmode="tel" autocomplete="off" enterkeyhint="done" maxlength="40" data-i18n-aria-label="drums.meterOwn" aria-label="Your own" />
+        <span id="drumMeterUnits" class="unit-row">
+          <button type="button" class="chip" data-unit="4" aria-pressed="false">/4</button>
+          <button type="button" class="chip" data-unit="8" aria-pressed="true">/8</button>
+          <button type="button" class="chip" data-unit="16" aria-pressed="false">/16</button>
+        </span>
+      </div>
+      <button type="button" id="drumMeterSet" class="wide-btn" data-i18n="drums.meterSet">Use it</button>
+      <p class="update-note" id="drumMeterError" role="alert"></p>
     </dialog>
 
     <dialog id="drumImportDialog" class="sheet" aria-labelledby="drumImportTitle">
@@ -602,7 +615,6 @@
         </button>
       </div>
       <div class="drum-row">
-        <select id="drumMeter" hidden></select>
         <button type="button" id="drumMeterBtn" class="chip" aria-haspopup="dialog"></button>
         <button type="button" id="drumBarsBtn" class="chip">1 bar</button>
         <span class="drum-stepper">
