@@ -4082,3 +4082,45 @@ html.depth-25d .knob {
 #trainerTrackNote {
   margin-bottom: 10px;
 }
+
+/* Sections of one length: three even columns, so a last one alone is no wider than the rest. */
+#drumSections.is-even {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Each drum's row stands apart, and its name reads as the button it is: tap to change the sound. */
+.drum-grid {
+  row-gap: 8px;
+}
+.drum-grid .drum-lane {
+  text-decoration: none;
+  opacity: 0.9;
+}
+.drum-lane::after {
+  content: " \25BE";
+  color: var(--select);
+}
+@media (max-width: 480px) {
+  .drum-grid {
+    row-gap: 4px;
+  }
+  .drum-grid .drum-lane {
+    line-height: 30px;
+    font-size: 13px;
+  }
+}
+
+.drum-sheet .sheet-sub {
+  margin: 16px 0 8px;
+}
+
+#drumImportDialog .wide-btn {
+  margin-bottom: 4px;
+}
+.drum-midi-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 6px;
+}
