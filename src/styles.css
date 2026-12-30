@@ -1480,6 +1480,18 @@ html.depth-25d .knob {
   margin-top: 10px;
 }
 
+/* At the top of the menu while a new version waits: filled, so it is not one more menu row. */
+.update-banner {
+  margin: 4px 0 12px;
+}
+.wide-btn.update-now {
+  background: var(--on-metal);
+  border-color: var(--on-metal-edge);
+  color: var(--on-metal-ink);
+  box-shadow: var(--on-metal-shadow);
+  font-weight: 700;
+}
+
 .update-note {
   margin: 6px 0 0;
   font-size: 12px;
