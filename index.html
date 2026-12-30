@@ -332,6 +332,12 @@
         <button type="button" id="drumStageRepeatBtn" class="chip drum-corner is-bottom-left" aria-pressed="false" data-i18n="drums.repeatShort">Repeat</button>
         <button type="button" id="drumStageClickBtn" class="chip drum-corner is-bottom-right" aria-pressed="false" data-i18n="drums.clickShort">Click</button>
         <ul id="drumLegend" class="drum-legend"></ul>
+        <button type="button" id="drumFocusBtn" class="chip drum-focus-enter" data-i18n-aria-label="drums.focus" aria-label="Full screen">⛶</button>
+        <button type="button" id="drumFocusExitBtn" class="chip drum-focus-btn drum-focus-exit" data-i18n-aria-label="drums.focusExit" aria-label="Exit full screen">✕</button>
+        <button type="button" id="drumFocusPlayBtn" class="drum-play drum-focus-btn drum-focus-play">
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+          <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z" /></svg>
+        </button>
       </section>
 
       <div class="side">
@@ -588,7 +594,7 @@
         <button type="button" class="chip" data-bars="16" aria-pressed="false">16</button>
       </div>
       <label class="drum-midi-lead">
-        <input type="checkbox" id="drumMidiLead" checked />
+        <input type="checkbox" id="drumMidiLead" />
         <span data-i18n="drums.midiLead">Keep empty bars at the start</span>
       </label>
       <p class="sub-label" data-i18n="drums.midiLeadHint">If the drums come in late in the file, the silence before them is kept, so they line up with the song.</p>

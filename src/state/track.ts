@@ -38,6 +38,18 @@ export function patternOrigin(drums: Drums): 'detected' | 'edited' | null {
   return drums.detected === patternFingerprint(drums) ? 'detected' : 'edited';
 }
 
+/** The tracks of `removed` songs that no song in `kept` plays. */
+export function orphanTracks(
+  removed: readonly { drums?: Drums }[],
+  kept: readonly { drums?: Drums }[],
+): string[] {
+  const used = new Set(kept.map((song) => song.drums?.track?.id));
+  return removed.flatMap(({ drums }) => {
+    const id = drums?.track?.id;
+    return id && !used.has(id) ? [id] : [];
+  });
+}
+
 export function startsSong(at: {
   section: number;
   pass: number;

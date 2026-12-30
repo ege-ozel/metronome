@@ -34,6 +34,7 @@ describe('Scheduler', () => {
       barIndex: 0,
       level: 'accent',
       silent: false,
+      bpm: 120,
     });
     expect(s.isRunning).toBe(true);
   });

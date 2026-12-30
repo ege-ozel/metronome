@@ -4035,13 +4035,6 @@ html.depth-25d .knob {
 #drumBarSwitch:not([hidden]) {
   flex-wrap: wrap;
 }
-.drum-midi-bars {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 /* A long imported song has dozens of sections: three rows of them, then it scrolls. */
 #drumSections {
   position: relative;
@@ -4141,4 +4134,70 @@ html.depth-25d .knob {
 .drum-meter-own input {
   flex: 1 1 110px;
   min-width: 0;
+}
+
+/* Full screen: the drum rings alone, with the track's line under them. */
+.drum-focus-enter,
+.drum-focus-btn,
+.drum-play.drum-focus-play {
+  display: none;
+}
+.stage[data-viz="drums"] .drum-focus-enter {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  font-size: 16px;
+}
+.app.is-focus {
+  max-width: none;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.app.is-focus .stage[data-viz="drums"] .drum-write.drum-write,
+.app.is-focus :is(.topbar, .side .quickbar, .side .controls, .drum-corner, .drum-focus-enter) {
+  display: none;
+}
+.app.is-focus .stage {
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  margin: 0;
+}
+.app.is-focus .side {
+  grid-row: 2;
+}
+/* A strip under the rings for the play button and the legend. */
+.app.is-focus .stage .drum-viz {
+  height: calc(100% - 96px);
+}
+.app.is-focus .drum-legend {
+  left: 0;
+  right: 0;
+}
+.app.is-focus .drum-focus-exit {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.app.is-focus .drum-play.drum-focus-play {
+  display: grid;
+  position: absolute;
+  bottom: 24px;
+  left: calc(50% - 32px);
+}
+.drum-focus-btn {
+  transition: opacity 0.3s;
+}
+.app.is-focus.is-idle {
+  cursor: none;
+}
+/* Hidden buttons take no tap: the first one only brings them back. */
+.app.is-focus.is-idle .drum-focus-btn {
+  opacity: 0;
+  pointer-events: none;
 }

@@ -74,7 +74,6 @@ const RHYTHM_GROUPS: readonly RhythmGroup[] = [
   'funkLatin',
 ];
 
-/** The signatures offered for a section; aksak ones carry their grouping. */
 /** The signature of a rhythm saved before rhythms kept their own. */
 const meterForSteps = (steps: number): SectionMeter =>
   steps % 4 === 0
@@ -117,7 +116,7 @@ export interface DrumView {
 export interface DrumEditor {
   /** True on the Drums tab and while the editor is open: the transport then plays the drums. */
   isOpen(): boolean;
-  /** False until a step is written; the transport then stays a plain metronome. */
+  /** False until a step is written or a track added; the transport then stays a plain metronome. */
   hasDrums(): boolean;
   /** The one tempo the track in use is heard at; undefined with no track. */
   trackBpm(): number | undefined;
@@ -572,6 +571,7 @@ export function mountDrumEditor({
     loop = false;
     range = null;
     shift = 0;
+    revealed = -1;
     showLibrary(false);
     loadKit();
     loadTrack();
@@ -1428,7 +1428,7 @@ export function mountDrumEditor({
 
   return {
     isOpen: active,
-    hasDrums: () => hasHits(drums),
+    hasDrums: () => hasHits(drums) || !!drums.track,
     trackBpm: () => (active() ? drums.track?.bpm : undefined),
     open(name, existing, onSave) {
       if (engine.running) void toggle();
@@ -1506,10 +1506,13 @@ export function mountDrumEditor({
         songStartedAt = null;
       } else if (startsSong(at)) {
         songStartedAt = beat.time;
-        if (trackAudio && trackAudio.id === drums.track?.id && !offTempo()) {
+        if (trackAudio && trackAudio.id === drums.track?.id && beat.bpm === drums.track.bpm) {
           engine.playTrack(trackAudio.buffer, beat.time);
         }
       }
+      // By the beat's own tempo: the dial only follows the speed trainer while the page is drawn.
+      if (drums.track && beat.bpm !== drums.track.bpm) engine.stopTrack(beat.time);
+      else engine.setTrackSilent(beat.silent, beat.time);
       if (patternMuted && drums.track) return [];
       const sounding = { ...beat, beatInBar: at.beat };
       return drumHits(heard, at.bar, sounding, {

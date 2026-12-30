@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '../../src/state/settings';
 import { decodeShare, encodeShare } from '../../src/state/shareLink';
 import { captureSong } from '../../src/state/songs';
 import {
+  orphanTracks,
   patternFingerprint,
   patternOrigin,
   sanitizeTrack,
@@ -78,5 +79,19 @@ describe('saved and shared songs', () => {
     const shared = decodeShare(link)?.[0]?.drums;
     expect(shared?.track).toBeUndefined();
     expect(shared?.detected).toBe('abc');
+  });
+});
+
+describe('orphanTracks', () => {
+  const song = (id: string) => ({
+    drums: { sections: [], track: { id, name: '', note: '', bpm: 100 } },
+  });
+
+  it('names a removed song track that no other song plays', () => {
+    expect(orphanTracks([song('a')], [song('b'), {}])).toEqual(['a']);
+  });
+
+  it('keeps a track another song still plays', () => {
+    expect(orphanTracks([song('a')], [song('a')])).toEqual([]);
   });
 });

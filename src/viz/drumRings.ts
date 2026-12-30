@@ -463,8 +463,9 @@ export function drawDrumRings(
   // The clock has no outlines, so lines from the centre to the outermost drum's dots cut the
   // circle into as many parts as that drum hits.
   if (frame.style === 'clock') {
-    const widest = sounding.find((l) => radius(l.lane) === rim);
-    for (const point of widest?.points ?? []) {
+    // The outermost drum of this bar, which may sit inside the song's rim.
+    const outermost = [...sounding].sort((a, b) => radius(b.lane) - radius(a.lane))[0];
+    for (const point of outermost?.points ?? []) {
       ctx.strokeStyle = rgba(frame.accent, 0.4);
       trace(ctx, [[cx, cy], point], false);
       ctx.stroke();

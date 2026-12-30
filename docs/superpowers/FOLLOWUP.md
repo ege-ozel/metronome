@@ -3,20 +3,17 @@
 If you are a fresh session: read `CLAUDE.md` first, then this file, then act on "Next step"
 immediately.
 
-## A track on a drum song (2026-12-29)
+## Drum songs: review fixes and full screen (2026-12-30)
 
-Merged into `master`: a drum song can carry our own recording, played in step with the pattern,
-with a line saying where the pattern came from. Checked in the browser with generated loops; the
-owner has not yet tried it with the real stem and mix. Removing a song leaves its track bytes in
-IndexedDB.
+Branch `fix/review-findings` (not pushed or merged): the eight findings of a code review are fixed
+(a track plays over an empty pattern, falls silent with the trainers, its file goes with its song;
+MIDI "keep empty bars" is now off by default) and the Drums view has a full-screen mode for
+practising or screen recording. Checked in the built-in browser at phone sizes; not tried on a
+phone, not heard by ear.
 
-## MIDI section length and a steady circle (2026-12-30)
-
-Opening a MIDI file can cut it into sections of 1, 2, 4, 8 or 16 bars (at most 64 sections), and
-the drum circle keeps one size across a song. Checked in the browser with the Memento Mori drum
-MIDI (the owner's Downloads folder); not heard by ear. A drum song's track can now be a whole song
-(10 minutes, 100 MB), is heard past the end of the pattern, and MIDI import can keep the silent
-bars at the start so the two line up.
+Open: rendering a video from inside the app (the owner said later). The owner wants to check the
+sound changes by ear. Drum songs with our own track, MIDI section lengths, the meter sheet and the
+update button are already on `master`.
 
 ## Training modes (2026-12-24)
 

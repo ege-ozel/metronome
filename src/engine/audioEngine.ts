@@ -102,7 +102,9 @@ export class AudioEngine {
   private openHat: AudioBufferSourceNode | undefined;
   private readonly getDrumHits: AudioEngineOptions['getDrumHits'];
   /** A drum song's track: the source playing now and the gain that mutes it. */
-  private track: { source: AudioBufferSourceNode; gain: GainNode; ends: number } | undefined;
+  private track:
+    | { source: AudioBufferSourceNode; gain: GainNode; bars: GainNode; ends: number }
+    | undefined;
   private trackMuted = false;
   private readonly active = new Set<AudioBufferSourceNode>();
   private readonly silentUnlock: HTMLAudioElement;
@@ -321,21 +323,30 @@ export class AudioEngine {
     source.buffer = buffer;
     const gain = this.ctx.createGain();
     gain.gain.value = this.trackMuted ? 0 : 1;
-    source.connect(gain);
+    // A second gain for silent bars, so that they and the mute button never undo each other.
+    const bars = this.ctx.createGain();
+    source.connect(bars);
+    bars.connect(gain);
     gain.connect(this.master);
     source.onended = () => {
       this.active.delete(source);
       source.disconnect();
+      bars.disconnect();
       gain.disconnect();
     };
     this.active.add(source);
-    this.track = { source, gain, ends: time + buffer.duration - offset };
+    this.track = { source, gain, bars, ends: time + buffer.duration - offset };
     source.start(time, offset);
   }
 
   stopTrack(time = this.ctx.currentTime): void {
     this.track?.source.stop(time);
     this.track = undefined;
+  }
+
+  /** Silences the track from `time` on, or lets it be heard again. */
+  setTrackSilent(silent: boolean, time: number): void {
+    this.track?.bars.gain.setTargetAtTime(silent ? 0 : 1, time, 0.005);
   }
 
   setTrackMuted(muted: boolean): void {
