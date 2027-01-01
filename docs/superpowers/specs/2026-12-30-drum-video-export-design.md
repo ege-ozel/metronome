@@ -116,9 +116,9 @@ owner's Windows PC:
 |---|---|---|---|
 | Built-in Chromium browser | yes | 3.5 s | 2.0 MB |
 | Tauri WebView2 (Edge 159) | yes | 2.9 s | 2.2 MB |
-| Android phone | not tried | | |
+| Owner's phone | yes, the file downloaded | not noted | not noted |
 
-Saving or sharing the file was not tried.
+Sharing the file and saving from the Tauri window were not tried.
 
 ## Open questions
 
